@@ -16,8 +16,8 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           case "$v" in
             *-rc*) echo "Release candidate $v. Not for production." > notes.md ;;
-            *) awk -v v="$v" '$0 ~ "^## " v "( |$)" {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
-               test -s notes.md || { echo "CHANGELOG.md has no section for $v"; exit 1; } ;;
+            *) awk -v v="$v" '$0 ~ "^## " v "( |$)" {f=1; next} /^## / {f=0} f' stacks/observability/CHANGELOG.md > notes.md
+               test -s notes.md || { echo "stacks/observability/CHANGELOG.md has no section for $v"; exit 1; } ;;
           esac
       - name: Publish
         env:

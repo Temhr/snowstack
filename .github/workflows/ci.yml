@@ -23,4 +23,4 @@ jobs:
       - run: nix flake check --print-build-logs
       - run: nix build .#vm-smoke --print-build-logs
       - name: Example builds against this checkout
-        run: nix build ./examples/minimal#nixosConfigurations.demo.config.system.build.toplevel --override-input observability "path:$PWD" --no-link
+        run: nix build ./stacks/observability/examples/minimal#nixosConfigurations.demo.config.system.build.toplevel --override-input observability "path:$PWD" --no-link
