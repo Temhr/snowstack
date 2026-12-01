@@ -189,7 +189,7 @@
           [ -s alerts.txt ] || { echo "found no Loki alerts: did the structure change?"; exit 1; }
           missing=0
           for a in $(cat alerts.txt); do
-            if [ ! -f ${self}/docs/runbooks/$a.md ] && ! grep -qx "$a" ${self}/docs/runbooks/_todo.txt; then
+            if [ ! -f ${self}/stacks/observability/docs/runbooks/$a.md ] && ! grep -qx "$a" ${self}/stacks/observability/docs/runbooks/_todo.txt; then
               echo "no runbook for Loki alert $a"; missing=1
             fi
           done
@@ -248,7 +248,7 @@
 
         # Fails while ANY nixlab-internal dependency remains in this repository.
         no-nixlab-coupling = pkgs.runCommand "no-nixlab-coupling" {nativeBuildInputs = [pkgs.gnugrep];} ''
-          cd ${self}
+          cd ${self}/stacks/observability
           if grep -rEn --exclude=observability-checks.nix \
               'nixlabLib|hostMeta|allHosts|hostsMeta|serviceRegistry|config\.nixlab|M2-REMOVE|self\.nixosConfigurations' \
               modules stacks sops flake; then
@@ -269,7 +269,7 @@
           }} | sort -u > alerts.txt
           missing=0
           for a in $(cat alerts.txt); do
-            if [ ! -f ${self}/docs/runbooks/$a.md ] && ! grep -qx "$a" ${self}/docs/runbooks/_todo.txt; then
+            if [ ! -f ${self}/stacks/observability/docs/runbooks/$a.md ] && ! grep -qx "$a" ${self}/stacks/observability/docs/runbooks/_todo.txt; then
               echo "no runbook for $a"; missing=1
             fi
           done

@@ -19,14 +19,14 @@
         opt
         // {
           visible = opt.visible && ours opt;
-          declarations = map (d: lib.removePrefix "${toString self}/" (toString d)) opt.declarations;
+          declarations = map (d: lib.removePrefix "${toString self}/stacks/observability/" (toString d)) opt.declarations;
         };
     };
   in {
     packages.options-doc = doc.optionsCommonMark;
     checks = lib.optionalAttrs (system == "x86_64-linux") {
       options-doc-fresh = pkgs.runCommand "options-doc-fresh" {nativeBuildInputs = [pkgs.diffutils];} ''
-        diff -u ${self}/docs/reference/options.md ${doc.optionsCommonMark} \
+        diff -u ${self}/stacks/observability/docs/reference/options.md ${doc.optionsCommonMark} \
           || { echo "stale: nix build .#options-doc -o /tmp/o && cp -L /tmp/o docs/reference/options.md"; exit 1; }
         touch $out
       '';
