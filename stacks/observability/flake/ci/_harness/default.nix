@@ -27,8 +27,7 @@ in {
   withSops = {pkgs, ...}: {
     imports = [
       inputs.sops-nix.nixosModules.sops
-      self.nixosModules.nsops--observability-alertmanager
-      self.nixosModules.nsops--observability-grafana
+      ./sops-test-modules.nix
     ];
     sops.age.keyFile = "/var/lib/sops-nix/key.txt";
     sops.validateSopsFiles = false;
