@@ -280,16 +280,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796154541,
-        "narHash": "sha256-7h8MPM6skrjo0Ym+k38lQEuGj0L3TmLUsQfzy25Bwvs=",
+        "lastModified": 1796206407,
+        "narHash": "sha256-GwRCsRkUtS8Rt/Xlb953q1JVNMQEQgPdJDOzVrRsMTY=",
         "owner": "Temhr",
         "repo": "snowbank",
-        "rev": "b5117fe85205fefb27d9bf947cf3d0fda15c8f9b",
+        "rev": "a8f40c6c694c4de2cbb3bce56222ba14cb6b4aed",
         "type": "github"
       },
       "original": {
         "owner": "Temhr",
-        "ref": "v0.2.0",
+        "ref": "v0.3.0",
         "repo": "snowbank",
         "type": "github"
       }

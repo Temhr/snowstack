@@ -13,13 +13,13 @@ Exported as `observability.nixosModules.<name>`. Importing a module never starts
 | Module | Purpose | Enabled by |
 |---|---|---|
 | `stack--observability` (also exported as `default`) | the whole stack, wired together | `services.observability.enable` |
-| `servc--observability-prometheus` | metrics, rules, blackbox exporter | `services.observability-prometheus.enable` |
-| `servc--observability-alertmanager` | routing, inhibition, receivers | `services.observability-alertmanager.enable` |
-| `servc--observability-ntfy` | push notification server | `services.observability-ntfy.enable` |
-| `servc--observability-loki` | log store and LogQL ruler | `services.observability-loki.enable` |
-| `servc--observability-alloy` | log shipper | `services.observability-alloy.enable` |
-| `servc--observability-grafana` | dashboards | `services.observability-grafana.enable` |
-| `systm--observability-host-exporters` | node and smartctl exporters | `services.observability-host-exporters.nodeExporter.enable` and `.smartctl.enable` (the Prometheus module sets them from its own options) |
+| `servc--prometheus` | metrics, rules, blackbox exporter | `snow.services.prometheus.enable` |
+| `servc--alertmanager` | routing, inhibition, receivers | `snow.services.alertmanager.enable` |
+| `servc--ntfy` | push notification server | `snow.services.ntfy.enable` |
+| `servc--loki` | log store and LogQL ruler | `snow.services.loki.enable` |
+| `servc--alloy` | log shipper | `snow.services.alloy.enable` |
+| `servc--grafana` | dashboards | `snow.services.grafana.enable` |
+| `servc--host-exporters` | node and smartctl exporters | `snow.services.host-exporters.nodeExporter.enable` and `.smartctl.enable` (the Prometheus module sets them from its own options) |
 | `systm--observability-maintenance-log` | maintenance log, CLI and metrics | `services.observability-maintenance-log.enable` |
 | `systm--observability-backup` | nightly copies of service state | `services.observability-backup.enable` |
 | `nsops--observability-alertmanager`, `nsops--observability-grafana` | **optional** [sops-nix](https://github.com/Mic92/sops-nix) wiring | act when the service is enabled; need `secretsFile` |
@@ -29,7 +29,7 @@ Exported as `observability.nixosModules.<name>`. Importing a module never starts
 | Namespace | Owner |
 |---|---|
 | `services.observability` | the stack (aggregator): `enable`, `listenAddress`, `publicHost`, `access.*`, `probes.*`, `openFirewall`, `dataDir`, `loki.*`, `prometheus.*`, `ntfy.*`, `notifications.*`, `integrations.*` |
-| `services.observability-<component>` | one per service module above, e.g. `services.observability-loki` |
+| `services.observability-<component>` | one per service module above, e.g. `snow.services.loki` |
 
 Every documented option is public: its name, type and meaning. The complete list, with defaults and descriptions, is generated from the code in [`../reference/options.md`](../reference/options.md). An option that is not in that reference is internal.
 
@@ -67,13 +67,13 @@ What consumers route, silence and link to is stable. Expressions and thresholds 
 
 ### Secret interface
 
-No module references a secret manager. Secrets are **file paths**: `services.observability-alertmanager.environmentFile`, `services.observability-grafana.credentialsFile` and `.secretKeyFile`, `services.observability.notifications.ntfyAuth.environmentFile`. The optional `nsops--observability-*` modules declare the sops secrets and set these paths from `secretsFile`. The repository contains no secret material.
+No module references a secret manager. Secrets are **file paths**: `snow.services.alertmanager.environmentFile`, `snow.services.grafana.credentialsFile` and `.secretKeyFile`, `services.observability.notifications.ntfyAuth.environmentFile`. The optional `nsops--observability-*` modules declare the sops secrets and set these paths from `secretsFile`. The repository contains no secret material.
 
 ## Guarantees
 
 ### Module keys
 
-Every public module carries a stable `key`, so NixOS applies it once however it is reached: importing `servc--observability-loki` and `stack--observability` together is valid and does not declare options twice.
+Every public module carries a stable `key`, so NixOS applies it once however it is reached: importing `servc--loki` and `stack--observability` together is valid and does not declare options twice.
 
 ### Side effects of `domain`
 
@@ -85,9 +85,9 @@ Setting `services.observability-<component>.domain` enables nginx and adds a vir
 
 ## Consumer-supplied (no defaults that assume your environment)
 
-- A default install works but emits the warning `services.observability-grafana: secretKeyFile is not set…` until `services.observability-grafana.secretKeyFile` is set.
-- If ntfy auth is on (`services.observability.notifications.ntfyAuth.enable`): `notifications.ntfyAuth.environmentFile`, which defaults to `services.observability-alertmanager.environmentFile`.
-- If you use the `nsops--observability-*` modules: `services.observability-alertmanager.secretsFile` and `services.observability-grafana.secretsFile`, and sops-nix configured with a key source.
+- A default install works but emits the warning `snow.services.grafana: secretKeyFile is not set…` until `snow.services.grafana.secretKeyFile` is set.
+- If ntfy auth is on (`services.observability.notifications.ntfyAuth.enable`): `notifications.ntfyAuth.environmentFile`, which defaults to `snow.services.alertmanager.environmentFile`.
+- If you use the `nsops--observability-*` modules: `snow.services.alertmanager.secretsFile` and `snow.services.grafana.secretsFile`, and sops-nix configured with a key source.
 - If you want remote access: `services.observability.access.interfaces` (default: loopback only). Interface names must be non-empty.
 - Optional context: `services.observability.publicHost`, `services.observability.probes.{gateway,icmpTargets,tcpTargets}`, and `services.observability-<component>.extraUsers` (users who get read access to a service's data).
 
@@ -111,18 +111,18 @@ The `-nixlab` option and module names were removed in 0.4.0. Use the product-sco
 |---|---|
 | Module and option names (above) | rename; the old names work until 0.4.0 |
 | The NVIDIA Xid log alert (`NvidiaXid`) is **opt-in**; it used to be always on | set `services.observability.integrations.nvidia.enable = true;` on hosts with the NVIDIA driver |
-| The six ZFS member and scrub alerts (`ZpoolDeviceErrors`, `ZpoolDataErrors`, `ZpoolScrubOverdue`, `ZpoolScrubErrors`, `ZpoolMemberMissing`, `ZpoolMemberReonlined`) are **opt-in**; they used to load whenever maintenance alerts were on | set `services.observability-prometheus.maintenance.alerts.features.zfsMembers = true;` and provide the textfile metrics |
-| A standalone Loki (without the stack) no longer applies the two-year retention to `{job="maintenance-log"}` by default | the stack sets it through `services.observability-loki.retentionStreams`; standalone users set it themselves |
-| The dashboard's "Time since each timer last fired" panel filters on `services.observability-grafana.timersRegex`, default `nixos-upgrade.timer\|nix-gc.timer` | set `timersRegex` to the timers you want shown |
-| The 0.2 aliases `loki-nixlab.{enableAlloy,alloyPort,alloyPackage}` and `loki-nixlab.maintenance.{enable,logPath}` are removed | use `services.observability-alloy.{enable,port,package}` and `services.observability-maintenance-log.{enable,logPath}` |
+| The six ZFS member and scrub alerts (`ZpoolDeviceErrors`, `ZpoolDataErrors`, `ZpoolScrubOverdue`, `ZpoolScrubErrors`, `ZpoolMemberMissing`, `ZpoolMemberReonlined`) are **opt-in**; they used to load whenever maintenance alerts were on | set `snow.services.prometheus.maintenance.alerts.features.zfsMembers = true;` and provide the textfile metrics |
+| A standalone Loki (without the stack) no longer applies the two-year retention to `{job="maintenance-log"}` by default | the stack sets it through `snow.services.loki.retentionStreams`; standalone users set it themselves |
+| The dashboard's "Time since each timer last fired" panel filters on `snow.services.grafana.timersRegex`, default `nixos-upgrade.timer\|nix-gc.timer` | set `timersRegex` to the timers you want shown |
+| The 0.2 aliases `loki-nixlab.{enableAlloy,alloyPort,alloyPackage}` and `loki-nixlab.maintenance.{enable,logPath}` are removed | use `snow.services.alloy.{enable,port,package}` and `services.observability-maintenance-log.{enable,logPath}` |
 
 ### Fixed
 
-`services.observability-alloy.extraUsers` and `services.observability-prometheus.extraUsers` failed evaluation in 0.2.0 (fixed in 0.2.1).
+`snow.services.alloy.extraUsers` and `snow.services.prometheus.extraUsers` failed evaluation in 0.2.0 (fixed in 0.2.1).
 
 ### Added
 
-`default` module; stable module keys; options `services.observability-loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`, `services.observability-prometheus.maintenance.alerts.features.zfsMembers`, `services.observability-grafana.timersRegex`; hermetic `mon-check`, `mon-snapshot`, `mon-unitdiff` packages.
+`default` module; stable module keys; options `snow.services.loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`, `snow.services.prometheus.maintenance.alerts.features.zfsMembers`, `snow.services.grafana.timersRegex`; hermetic `mon-check`, `mon-snapshot`, `mon-unitdiff` packages.
 
 ### Internal (not API)
 

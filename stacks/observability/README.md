@@ -25,9 +25,9 @@ Every service is usable on its own; the aggregator is what you enable if you wan
           services.observability.enable = true;
 
           # Secrets are file paths; use sops-nix, agenix or anything that puts a file on disk.
-          services.observability-alertmanager.environmentFile = "/run/secrets/alertmanager.env";
-          services.observability-grafana.credentialsFile = "/run/secrets/grafana-admin-password";
-          services.observability-grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
+          snow.services.alertmanager.environmentFile = "/run/secrets/alertmanager.env";
+          snow.services.grafana.credentialsFile = "/run/secrets/grafana-admin-password";
+          snow.services.grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
         }
       ];
     };
@@ -59,13 +59,13 @@ Importing a module starts nothing; each one has an `enable`. They can be importe
 | Module (`observability.nixosModules.<name>`) | Purpose | Options under |
 |---|---|---|
 | `default` (= `stack--observability`) | the whole stack, wired together | `services.observability` |
-| `servc--observability-prometheus` | metrics, rules, exporters | `services.observability-prometheus` |
-| `servc--observability-alertmanager` | routing, inhibition, receivers | `services.observability-alertmanager` |
-| `servc--observability-ntfy` | push notification server | `services.observability-ntfy` |
-| `servc--observability-loki` | log store and LogQL ruler | `services.observability-loki` |
-| `servc--observability-alloy` | log shipper | `services.observability-alloy` |
-| `servc--observability-grafana` | dashboards | `services.observability-grafana` |
-| `systm--observability-host-exporters` | node and smartctl exporters | `services.observability-host-exporters` |
+| `servc--prometheus` | metrics, rules, exporters | `snow.services.prometheus` |
+| `servc--alertmanager` | routing, inhibition, receivers | `snow.services.alertmanager` |
+| `servc--ntfy` | push notification server | `snow.services.ntfy` |
+| `servc--loki` | log store and LogQL ruler | `snow.services.loki` |
+| `servc--alloy` | log shipper | `snow.services.alloy` |
+| `servc--grafana` | dashboards | `snow.services.grafana` |
+| `servc--host-exporters` | node and smartctl exporters | `snow.services.host-exporters` |
 | `systm--observability-maintenance-log` | maintenance log and its metrics | `services.observability-maintenance-log` |
 | `systm--observability-backup` | state backups | `services.observability-backup` |
 | `nsops--observability-alertmanager`, `nsops--observability-grafana` | **optional** [sops-nix](https://github.com/Mic92/sops-nix) wiring | adds `secretsFile` |
@@ -106,11 +106,11 @@ services.observability = {
   integrations.traefik.enable = true;                     # extra scrape job + matching alerts
 };
 
-services.observability-prometheus.maintenance.expectedMounts = [ "/data" ];     # alert if a mount is missing
-services.observability-grafana.extraDashboards = [ "zfs-monitoring" ];
+snow.services.prometheus.maintenance.expectedMounts = [ "/data" ];     # alert if a mount is missing
+snow.services.grafana.extraDashboards = [ "zfs-monitoring" ];
 ```
 
-Tunables the stack sets are overridable either through `services.observability.*` or directly on the service (`services.observability-loki.*`). Wiring (datasources, scrape jobs, receivers) is additive: extend it with the services' `extraScrapeConfigs`, `receivers`, `route.routes`, `provisioning.datasources` and so on rather than replacing it.
+Tunables the stack sets are overridable either through `services.observability.*` or directly on the service (`snow.services.loki.*`). Wiring (datasources, scrape jobs, receivers) is additive: extend it with the services' `extraScrapeConfigs`, `receivers`, `route.routes`, `provisioning.datasources` and so on rather than replacing it.
 
 ## Exposure
 
@@ -130,7 +130,7 @@ Documented rather than enforced:
 
 ## Secrets
 
-No module references a secret manager. They take **file paths**: `services.observability-alertmanager.environmentFile` (KEY=VALUE, referenced as `$KEY` in receivers, so nothing enters the Nix store), `services.observability-grafana.credentialsFile` and `secretKeyFile`, and `services.observability.notifications.ntfyAuth.environmentFile` (defaults to Alertmanager's file; holds `NTFY_ALERTMANAGER_PASSWORD` and `NTFY_READER_PASSWORD`). If you use sops-nix, import the two `nsops--observability-*` modules and set `secretsFile`; they declare the secrets, set owners, and restart the right units when a secret changes. The repository ships no encrypted material. Rotation procedures: [`docs/operations/secret-rotation.md`](docs/operations/secret-rotation.md).
+No module references a secret manager. They take **file paths**: `snow.services.alertmanager.environmentFile` (KEY=VALUE, referenced as `$KEY` in receivers, so nothing enters the Nix store), `snow.services.grafana.credentialsFile` and `secretKeyFile`, and `services.observability.notifications.ntfyAuth.environmentFile` (defaults to Alertmanager's file; holds `NTFY_ALERTMANAGER_PASSWORD` and `NTFY_READER_PASSWORD`). If you use sops-nix, import the two `nsops--observability-*` modules and set `secretsFile`; they declare the secrets, set owners, and restart the right units when a secret changes. The repository ships no encrypted material. Rotation procedures: [`docs/operations/secret-rotation.md`](docs/operations/secret-rotation.md).
 
 ## Alerts
 

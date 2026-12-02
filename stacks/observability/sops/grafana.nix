@@ -4,11 +4,11 @@
     lib,
     ...
   }: let
-    cfg = config.services.observability-grafana;
+    cfg = config.snow.services.grafana;
   in {
     imports = [];
 
-    options.services.observability-grafana.secretsFile = lib.mkOption {
+    options.snow.services.grafana.secretsFile = lib.mkOption {
       type = lib.types.path;
       description = ''
         Path to the sops-encrypted grafana secrets file.
@@ -31,7 +31,7 @@
       };
 
       # Wire the decrypted files into the service module.
-      services.observability-grafana = {
+      snow.services.grafana = {
         credentialsFile = lib.mkDefault config.sops.secrets.GRAFANA_ADMIN_PASSWORD.path;
         secretKeyFile = lib.mkDefault config.sops.secrets.GRAFANA_SECRET_KEY.path;
       };

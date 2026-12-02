@@ -5,7 +5,7 @@ Six alerts watch ZFS health through metrics that **node_exporter does not produc
 ## Enable the alerts
 
 ```nix
-services.observability-prometheus.maintenance.alerts.features.zfsMembers = true;
+snow.services.prometheus.maintenance.alerts.features.zfsMembers = true;
 ```
 
 Without this flag the six alerts below are not loaded. Two other ZFS alerts, `ZpoolNotOnline` and `ZpoolLowFree`, use node_exporter's own ZFS collector and are always on when maintenance alerts are on.
@@ -40,7 +40,7 @@ The optional `zfs-monitoring` dashboard also reads `zfs_expected_device_online{p
 
 **Your host must.** This repository ships no producer. The metrics are written by something you run on each ZFS host (a systemd timer and script, for example) as a **textfile collector file**: a plain-text `*.prom` file in node_exporter's textfile directory.
 
-- **Directory.** `/var/lib/node_exporter` by default. It is the value of `services.observability-host-exporters.nodeExporter.textfileDir`, which the Prometheus module sets when `services.observability-prometheus.maintenance.enable` is on. The directory is owned by the `prometheus` user, mode 0755.
+- **Directory.** `/var/lib/node_exporter` by default. It is the value of `snow.services.host-exporters.nodeExporter.textfileDir`, which the Prometheus module sets when `snow.services.prometheus.maintenance.enable` is on. The directory is owned by the `prometheus` user, mode 0755.
 - **File name.** Any `*.prom` name that is not already used, for example `zfs.prom`. Do **not** reuse `maintenance.prom` or `backup_metrics.prom`, which the stack writes.
 - **One writer per metric.** The same metric name must not appear in two files, or node_exporter reports a scrape error for the textfile collector.
 - **Write atomically.** Write to a temporary file in the same directory, then rename it over the target. A half-written file produces broken metrics.
@@ -89,4 +89,4 @@ Then check each metric is present in Prometheus (Grafana → Explore, or the que
 
 ## Related
 
-Runbooks: `ZpoolDeviceErrors`, `ZpoolDataErrors`, `ZpoolScrubOverdue`, `ZpoolScrubErrors`, `ZpoolMemberMissing`, `ZpoolMemberReonlined`, and the always-on `ZpoolNotOnline` and `ZpoolLowFree`. The `zfs-monitoring` dashboard is opt-in: `services.observability-grafana.extraDashboards = [ "zfs-monitoring" ];`.
+Runbooks: `ZpoolDeviceErrors`, `ZpoolDataErrors`, `ZpoolScrubOverdue`, `ZpoolScrubErrors`, `ZpoolMemberMissing`, `ZpoolMemberReonlined`, and the always-on `ZpoolNotOnline` and `ZpoolLowFree`. The `zfs-monitoring` dashboard is opt-in: `snow.services.grafana.extraDashboards = [ "zfs-monitoring" ];`.

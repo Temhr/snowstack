@@ -4,10 +4,10 @@
     lib,
     ...
   }: let
-    cfg = config.services.observability-alertmanager;
+    cfg = config.snow.services.alertmanager;
   in {
     imports = [];
-    options.services.observability-alertmanager.secretsFile = lib.mkOption {
+    options.snow.services.alertmanager.secretsFile = lib.mkOption {
       type = lib.types.path;
       description = ''
         Path to the sops-encrypted alertmanager secrets file.
@@ -40,12 +40,12 @@
         format = "dotenv";
         restartUnits =
           ["alertmanager.service"]
-          ++ lib.optional (config.services.observability-ntfy.auth.enable or false) "ntfy-provision.service";
+          ++ lib.optional (config.snow.services.ntfy.auth.enable or false) "ntfy-provision.service";
       };
 
       # Wire the decrypted file path into the service module option so the
       # EnvironmentFiles= directive picks it up automatically.
-      services.observability-alertmanager.environmentFile =
+      snow.services.alertmanager.environmentFile =
         config.sops.secrets.ALERTMANAGER_ENV.path;
     };
   });

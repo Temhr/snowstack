@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- host-exporters, alloy, loki, alertmanager, grafana, ntfy and prometheus moved to snowbank. Options are now snow.services.<name> and modules servc--<name>.
+
+## 0.5.0
+
+- host-exporters, alloy, loki, alertmanager, grafana, ntfy and prometheus moved to snowbank. Options are now snow.services.<name> and modules servc--<name>.
+
 ## 0.4.0
 ### Removed
 - All names deprecated in 0.3.0: the `-nixlab` option namespaces and module names (see ADR-010).
@@ -15,7 +23,7 @@
 ### Added
 - Product-scoped names (ADR-010), `default` module, stable module keys, hermetic `mon-*` packages.
 - Checks: `port-defaults`, `loki-config`, `alloy-config`, `loki-runbook-coverage`, `golden-domain-effects`, `double-import`, `options-doc-fresh`, `docs-links`, compat checks; `vm-smoke` package.
-- Options: `services.observability-loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`.
+- Options: `snow.services.loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`.
 
 ## 0.2.1
 ### Fixed

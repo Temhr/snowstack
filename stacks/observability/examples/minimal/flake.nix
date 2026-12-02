@@ -15,9 +15,9 @@
         observability.nixosModules.stack--observability
         {
           services.observability.enable = true;
-          services.observability-alertmanager.environmentFile = "/run/secrets/alertmanager.env";
-          services.observability-grafana.credentialsFile = "/run/secrets/grafana-admin";
-          services.observability-grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
+          snow.services.alertmanager.environmentFile = "/run/secrets/alertmanager.env";
+          snow.services.grafana.credentialsFile = "/run/secrets/grafana-admin";
+          snow.services.grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
           # A real machine also needs hardware/boot configuration.
           system.stateVersion = "24.11";
           boot.loader.grub.enable = false;

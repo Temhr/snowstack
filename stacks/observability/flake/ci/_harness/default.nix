@@ -32,24 +32,24 @@ in {
     ];
     sops.age.keyFile = "/var/lib/sops-nix/key.txt";
     sops.validateSopsFiles = false;
-    services.observability-alertmanager.secretsFile = pkgs.writeText "alertmanager.env" "";
-    services.observability-grafana.secretsFile = pkgs.writeText "grafana.yaml" "";
+    snow.services.alertmanager.secretsFile = pkgs.writeText "alertmanager.env" "";
+    snow.services.grafana.secretsFile = pkgs.writeText "grafana.yaml" "";
   };
 
   # A stranger with some other secret manager: no sops-nix in the module set at all.
   withoutSops = {
-    services.observability-alertmanager.environmentFile = "/run/secrets/alertmanager.env";
-    services.observability-grafana.credentialsFile = "/run/secrets/grafana-admin";
-    services.observability-grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
+    snow.services.alertmanager.environmentFile = "/run/secrets/alertmanager.env";
+    snow.services.grafana.credentialsFile = "/run/secrets/grafana-admin";
+    snow.services.grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
   };
 
   fullStack = {
     users.users.testuser.isNormalUser = true;
-    services.observability-loki.extraUsers = ["testuser"];
-    services.observability-grafana.extraUsers = ["testuser"];
-    services.observability-alloy.extraUsers = ["testuser"];
-    services.observability-ntfy.extraUsers = ["testuser"];
-    services.observability-prometheus.extraUsers = ["testuser"];
+    snow.services.loki.extraUsers = ["testuser"];
+    snow.services.grafana.extraUsers = ["testuser"];
+    snow.services.alloy.extraUsers = ["testuser"];
+    snow.services.ntfy.extraUsers = ["testuser"];
+    snow.services.prometheus.extraUsers = ["testuser"];
 
     services.observability = {
       enable = true;

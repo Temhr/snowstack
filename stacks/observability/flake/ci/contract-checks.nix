@@ -13,9 +13,9 @@
         (harness.mkTestHost {
           modules = [
             harness.minimalStack
-            self.nixosModules.servc--observability-loki
-            self.nixosModules.servc--observability-grafana
-            self.nixosModules.servc--observability-prometheus
+            inputs.snowbank.nixosModules.servc--loki
+            inputs.snowbank.nixosModules.servc--grafana
+            inputs.snowbank.nixosModules.servc--prometheus
           ];
         }).config.system.build.toplevel;
     };

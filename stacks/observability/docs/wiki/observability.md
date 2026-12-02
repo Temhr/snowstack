@@ -47,7 +47,7 @@
 
 **Exposure model.** Everything binds loopback unless a service is listed in `access.expose` *and* `access.interfaces` is non-empty (then `0.0.0.0` + per-interface firewall rules on the named interfaces). `openFirewall` (all interfaces) defaults to false. Alertmanager always posts to the *local* ntfy. **Prometheus, Loki and Alertmanager have no authentication; Grafana has a login; ntfy is open unless `notifications.ntfyAuth.enable` is set.** Name only interfaces you trust.
 
-**Alerts.** About 68 Prometheus alert rules in `_internals/maintenance-alerts.nix` (62 always-available plus six opt-in ZFS member and scrub alerts), grouped by maintenance-checklist section (labels `severity`, `category`, `checklist_section`), plus 4 Loki-ruler alerts defined in the stack (one of them, `NvidiaXid`, opt-in). Core groups (stack self-health, recording rules) always load; the rest load only if `services.observability.prometheus.maintenance.enable = true` (default `false`). Every alert, Prometheus or Loki, needs `docs/runbooks/<Alert>.md` or an entry in `docs/runbooks/_todo.txt` (CI-enforced). Deployed alerts carry a `condition` label (own expr + `for`) and a `runbook` annotation (URL built from `services.observability-prometheus.runbookBaseUrl`).
+**Alerts.** About 68 Prometheus alert rules in `_internals/maintenance-alerts.nix` (62 always-available plus six opt-in ZFS member and scrub alerts), grouped by maintenance-checklist section (labels `severity`, `category`, `checklist_section`), plus 4 Loki-ruler alerts defined in the stack (one of them, `NvidiaXid`, opt-in). Core groups (stack self-health, recording rules) always load; the rest load only if `services.observability.prometheus.maintenance.enable = true` (default `false`). Every alert, Prometheus or Loki, needs `docs/runbooks/<Alert>.md` or an entry in `docs/runbooks/_todo.txt` (CI-enforced). Deployed alerts carry a `condition` label (own expr + `for`) and a `runbook` annotation (URL built from `snow.services.prometheus.runbookBaseUrl`).
 
 **Resilience.** Prometheus can stay "healthy" while storing nothing (for example after a clock jump). Mitigations: services order after `time-sync.target` (which the host must make wait for NTP, e.g. via `systemd-time-wait-sync`); `prometheus-tsdb-guard` timer quarantines a wrong-time WAL/head; `mkWalSelfHeal` quarantines a corrupt WAL after crash loops (Prometheus and Loki); `absent_over_time` self-alert; inhibition of all `observability` alerts while `PrometheusNoRecentSamples` fires.
 
@@ -88,13 +88,13 @@
 
 | Component | Module (`observability.nixosModules.<name>`) | Options namespace | systemd unit(s) | Role |
 |---|---|---|---|---|
-| Prometheus | `servc--observability-prometheus` | `services.observability-prometheus` | `prometheus`, `prometheus-permissions`, `prometheus-tsdb-guard` (+timer), `prometheus-wal-recover`, `backup-status-exporter` (opt.) | Scrapes, stores, evaluates alert + recording rules |
-| Host exporters | `systm--observability-host-exporters` | `services.observability-host-exporters` | `prometheus-node-exporter`, `prometheus-smartctl-exporter` | Machine metrics (node, SMART) |
-| Alertmanager | `servc--observability-alertmanager` (+ `nsops--observability-alertmanager`) | `services.observability-alertmanager` | `alertmanager` (upstream module) | Group, route, inhibit, deliver |
-| ntfy | `servc--observability-ntfy` | `services.observability-ntfy` | `ntfy`, `ntfy-permissions`, `ntfy-provision` | Push notification server |
-| Loki | `servc--observability-loki` | `services.observability-loki` | `loki`, `loki-permissions`, `loki-wal-recover` | Log store + LogQL ruler |
-| Alloy | `servc--observability-alloy` | `services.observability-alloy` | `alloy`, `alloy-permissions` | Ships journal, `/var/log/*.log`, maintenance log to Loki |
-| Grafana | `servc--observability-grafana` (+ `nsops--observability-grafana`) | `services.observability-grafana` | `grafana`, `grafana-permissions` | Dashboards; provisions datasources + dashboards |
+| Prometheus | `servc--prometheus` | `snow.services.prometheus` | `prometheus`, `prometheus-permissions`, `prometheus-tsdb-guard` (+timer), `prometheus-wal-recover`, `backup-status-exporter` (opt.) | Scrapes, stores, evaluates alert + recording rules |
+| Host exporters | `servc--host-exporters` | `snow.services.host-exporters` | `prometheus-node-exporter`, `prometheus-smartctl-exporter` | Machine metrics (node, SMART) |
+| Alertmanager | `servc--alertmanager` (+ `nsops--observability-alertmanager`) | `snow.services.alertmanager` | `alertmanager` (upstream module) | Group, route, inhibit, deliver |
+| ntfy | `servc--ntfy` | `snow.services.ntfy` | `ntfy`, `ntfy-permissions`, `ntfy-provision` | Push notification server |
+| Loki | `servc--loki` | `snow.services.loki` | `loki`, `loki-permissions`, `loki-wal-recover` | Log store + LogQL ruler |
+| Alloy | `servc--alloy` | `snow.services.alloy` | `alloy`, `alloy-permissions` | Ships journal, `/var/log/*.log`, maintenance log to Loki |
+| Grafana | `servc--grafana` (+ `nsops--observability-grafana`) | `snow.services.grafana` | `grafana`, `grafana-permissions` | Dashboards; provisions datasources + dashboards |
 | Maintenance log | `systm--observability-maintenance-log` | `services.observability-maintenance-log` | `maintenance-log-metrics` (+timer) | `maintenance-log` CLI, JSONL file, completion metrics |
 | Backup | `systm--observability-backup` | `services.observability-backup` | `observability-backup` (+timer) | Nightly consistent copies of state |
 | **Aggregator** | `stack--observability` (also `default`) | `services.observability` | — | Wires all of the above together |
@@ -124,21 +124,21 @@
 stacks/observability.nix                                  stack--observability (aggregator)
 stacks/default.nix                                        exports it as `default`
 modules/nixos/
-├── alertmanager/default.nix                           servc--observability-alertmanager
-├── alloy/default.nix                                  servc--observability-alloy, flake.lib.alloyRendered
+├── alertmanager/default.nix                           servc--alertmanager
+├── alloy/default.nix                                  servc--alloy, flake.lib.alloyRendered
 ├── alloy/_internals/rendered.nix                      the base Alloy pipeline text
-├── grafana/default.nix                                servc--observability-grafana, flake.lib.grafanaDashboards
+├── grafana/default.nix                                servc--grafana, flake.lib.grafanaDashboards
 ├── grafana/dashboards/{system-overview-v5,zfs-monitoring}.json
-├── host-exporters/default.nix                         systm--observability-host-exporters
-├── loki/default.nix                                   servc--observability-loki, flake.lib.lokiRendered
+├── host-exporters/default.nix                         servc--host-exporters
+├── loki/default.nix                                   servc--loki, flake.lib.lokiRendered
 ├── loki/_internals/rendered.nix                       the Loki config attrset
 ├── maintenance-log/default.nix                        systm--observability-maintenance-log, flake.lib.maintenanceLoggerScript
 ├── maintenance-log/maintenance-logger.sh              the `maintenance-log` CLI
 ├── maintenance-log/_internals/checklist.nix           31 sections: code, name, hint
 ├── observability-backup/default.nix                   systm--observability-backup
-├── ntfy/default.nix                                   servc--observability-ntfy
+├── ntfy/default.nix                                   servc--ntfy
 └── prometheus/
-    ├── default.nix                                    servc--observability-prometheus, flake.lib.prometheusRendered, flake.lib.prometheusMaintenanceAlerts
+    ├── default.nix                                    servc--prometheus, flake.lib.prometheusRendered, flake.lib.prometheusMaintenanceAlerts
     └── _internals/
         ├── options.nix                                all options (incl. maintenance.*)
         ├── config.nix                                 users, dirs, services, tsdb-guard, bridge to host-exporters
@@ -177,7 +177,7 @@ README.md  CHANGELOG.md
 
 ## 5. The aggregator: `stack--observability`
 
-`stacks/observability.nix`, exported as `stack--observability` and `default`. Imports the six service modules (`servc--observability-{alloy,loki,prometheus,ntfy,alertmanager,grafana}`) plus `systm--observability-maintenance-log` and `systm--observability-backup` (Prometheus itself imports `systm--observability-host-exporters`). The `nsops--observability-*` secrets modules are **not** imported (§9). While the deprecated names exist (until 0.4.0) it also imports `compat-options`, which maps the old option names onto the new ones.
+`stacks/observability.nix`, exported as `stack--observability` and `default`. Imports the six service modules (`servc--observability-{alloy,loki,prometheus,ntfy,alertmanager,grafana}`) plus `systm--observability-maintenance-log` and `systm--observability-backup` (Prometheus itself imports `servc--host-exporters`). The `nsops--observability-*` secrets modules are **not** imported (§9). While the deprecated names exist (until 0.4.0) it also imports `compat-options`, which maps the old option names onto the new ones.
 
 ### 5.1 Options: `services.observability`
 
@@ -229,15 +229,15 @@ Ports 9094 (Alertmanager gossip) and Loki gRPC are never opened. Per-service `op
 | `dataDir` = `<dataDir>/{grafana,loki,prometheus,ntfy}`; `listenAddress`; `openFirewall` | each module |
 | `externalUrl` = `http://<publicHost>:<port>/` (ntfy without trailing slash) | grafana, alertmanager, prometheus, ntfy |
 | Grafana `prometheusUrl` = Prometheus `externalUrl` or `http://localhost:9090` | dashboards' `prometheus_url` variable (browser-reachable link target) |
-| Grafana datasources `Prometheus` (uid `prometheus`, default), `Loki` (uid `loki`), `Alertmanager` (uid `alertmanager`, `implementation=prometheus`, `handleGrafanaManagedAlerts=false`), all at `127.0.0.1` | `services.observability-grafana.provisioning.datasources` |
-| Scrape jobs `ntfy`, `loki`, `grafana`, `alertmanager` (loopback), `alloy` (if enabled), plus traefik/cadvisor/postgres if enabled | `services.observability-prometheus.extraScrapeConfigs` |
+| Grafana datasources `Prometheus` (uid `prometheus`, default), `Loki` (uid `loki`), `Alertmanager` (uid `alertmanager`, `implementation=prometheus`, `handleGrafanaManagedAlerts=false`), all at `127.0.0.1` | `snow.services.grafana.provisioning.datasources` |
+| Scrape jobs `ntfy`, `loki`, `grafana`, `alertmanager` (loopback), `alloy` (if enabled), plus traefik/cadvisor/postgres if enabled | `snow.services.prometheus.extraScrapeConfigs` |
 | `alertmanagerTargets = [127.0.0.1:9093]` | Prometheus → Alertmanager |
 | Alert feature flags `traefik`, `containers`, `postgres` | `maintenance.alerts.features` (`zfsMembers` is left to the consumer) |
 | ICMP targets: `probes.gateway` + `probes.icmpTargets`; TCP targets: `probes.tcpTargets` | `maintenance.exporters.blackbox.{icmpTargets,tcpTargets}` |
 | Receivers `null`, `ntfy`, (`ntfy-critical`); default receiver `ntfy` | Alertmanager |
 | Route: `severity="critical"` → `ntfy-critical` (groupWait 10s, repeat 1h); everything else → `ntfy` | Alertmanager |
 | Loki ruler enabled, `alertmanagerUrl=http://127.0.0.1:9093`, rule group `journal` (3 alerts, plus `NvidiaXid` when `integrations.nvidia.enable`) | Loki |
-| Retention override `{job="<lokiJob>"}` kept 17520 h (2 years) | `services.observability-loki.retentionStreams` |
+| Retention override `{job="<lokiJob>"}` kept 17520 h (2 years) | `snow.services.loki.retentionStreams` |
 | Alloy `enable = mkDefault true`; `lokiUrl` local; maintenance pipeline appended to Alloy config when `loki.maintenance.enable`, labelled `job=<lokiJob>` | Alloy |
 | `maintenance-log.enable` follows `loki.maintenance.enable`; its `textfileDir` is read from host-exporters' `nodeExporter.textfileDir` when Prometheus maintenance is on | helper |
 | ntfy auth users + `ntfyAuth.environmentFile`; the restart wiring for a changed secret (`ntfy-provision`) lives in `nsops--observability-alertmanager` | ntfy (when `ntfyAuth.enable`) |
@@ -258,9 +258,9 @@ Alertmanager posts its webhook JSON to `http://127.0.0.1:2586/<topic>?...`. With
 
 Conventions: **Unit** = systemd unit; **State** = on-disk state; **Hardening** = flags passed to `mkServiceHardening` (§11). Module files are under `modules/nixos/<service>/`.
 
-### 6.1 Prometheus (`servc--observability-prometheus`)
+### 6.1 Prometheus (`servc--prometheus`)
 
-**Files:** `prometheus/default.nix` (entry: imports `systm--observability-host-exporters`; wraps config in `mkIf enable (mkMerge [config.nix, mkWalSelfHeal])`), `prometheus/_internals/*`.
+**Files:** `prometheus/default.nix` (entry: imports `servc--host-exporters`; wraps config in `mkIf enable (mkMerge [config.nix, mkWalSelfHeal])`), `prometheus/_internals/*`.
 
 **Unit `prometheus`** (`services/prometheus.nix`): custom unit, user/group `prometheus`, `after network.target prometheus-permissions.service time-sync.target`, `wants time-sync.target`. Hardening: `extraHardening`, `writablePaths=[dataDir]`. `Restart=on-failure`, `RestartSec=10s`, `ExecReload` = SIGHUP.
 `preStart` (runs as `prometheus`): renders `prometheus.yml` (mode 660) and `rules/alerts.yml` (mode 644) from JSON via `remarshal`, `mkdir data`.
@@ -288,23 +288,23 @@ Conventions: **Unit** = systemd unit; **State** = on-disk state; **Hardening** =
 
 **Exporters** (`exporters/maintenance.nix`): upstream `services.prometheus.exporters.systemd` and `.blackbox` (listen `127.0.0.1` via `mkDefault`; blackbox modules file written to the store: `http_2xx`, `http_2xx_insecure`, `dns_a` using `dnsQueryName`, `icmp`, `tcp_connect`, all `preferred_ip_protocol: ip4`, 5s timeouts). Optional `backup-status-exporter` unit (loop every 300s reading a timestamp file and a size file and writing `<textfileDir>/backup_metrics.prom`: `backup_job_last_success_timestamp`, `backup_job_size_bytes`, label `job_name`). Off by default.
 
-**Bridge to host-exporters:** `config.nix` sets `services.observability-host-exporters.{nodeExporter.enable, nodeExporter.textfileDir, smartctl.enable/port/devices}` from Prometheus options. `nodeExporter.textfileDir` (`/var/lib/node_exporter`, set when maintenance is on) is the **single source** of the textfile directory: the tmpfiles rule, the backup-status exporter and the maintenance-log module read it rather than repeating the path. The other values use `mkDefault` so a host can override.
+**Bridge to host-exporters:** `config.nix` sets `snow.services.host-exporters.{nodeExporter.enable, nodeExporter.textfileDir, smartctl.enable/port/devices}` from Prometheus options. `nodeExporter.textfileDir` (`/var/lib/node_exporter`, set when maintenance is on) is the **single source** of the textfile directory: the tmpfiles rule, the backup-status exporter and the maintenance-log module read it rather than repeating the path. The other values use `mkDefault` so a host can override.
 
 **Other units** (`config.nix`): `prometheus-permissions` (§11), `prometheus-tsdb-guard` + timer (§12), and `prometheus-wal-recover` (via `mkWalSelfHeal`, `walDir=<dataDir>/data/wal`).
 
-**Options** (`services.observability-prometheus`): `enable`, `port` (9090), `listenAddress` (127.0.0.1), `domain`, `externalUrl`, `enableSSL`, `dataDir` (default `/var/lib/prometheus2`; stack: `/data/prometheus`), `retention` (15d), `retentionSize`, `scrapeInterval`, `evaluationInterval`, `slowScrapeInterval`, `package`, `openFirewall`, `blackboxPort`, `smartctlPort`, `systemdExporterPort`, `enableNodeExporter`, `uid`, `gid`, `extraScrapeConfigs`, `alertmanagerTargets`, `extraUsers`, `runbookBaseUrl`, and `maintenance.{enable, expectedMounts, alerts.features.{traefik,containers,postgres,zfsMembers}, exporters.{systemd, blackbox.{enable,httpTargets,icmpTargets,sslTargets,dnsTargets,tcpTargets,httpInsecureTargets,dnsQueryName}, smartctl.{enable,devices}, backup.{enable,timestampFile,sizeFile,jobName}}}`.
+**Options** (`snow.services.prometheus`): `enable`, `port` (9090), `listenAddress` (127.0.0.1), `domain`, `externalUrl`, `enableSSL`, `dataDir` (default `/var/lib/prometheus2`; stack: `/data/prometheus`), `retention` (15d), `retentionSize`, `scrapeInterval`, `evaluationInterval`, `slowScrapeInterval`, `package`, `openFirewall`, `blackboxPort`, `smartctlPort`, `systemdExporterPort`, `enableNodeExporter`, `uid`, `gid`, `extraScrapeConfigs`, `alertmanagerTargets`, `extraUsers`, `runbookBaseUrl`, and `maintenance.{enable, expectedMounts, alerts.features.{traefik,containers,postgres,zfsMembers}, exporters.{systemd, blackbox.{enable,httpTargets,icmpTargets,sslTargets,dnsTargets,tcpTargets,httpInsecureTargets,dnsQueryName}, smartctl.{enable,devices}, backup.{enable,timestampFile,sizeFile,jobName}}}`.
 
 **Derived alert feature flags** (`rendered.nix`): `backup` = backup exporter enabled; `dns` = blackbox on and `dnsTargets != []`; `blackboxProbes` = blackbox on and any of http/icmp/ssl/tcp/http-insecure targets non-empty; `alertmanagerWired` = `alertmanagerTargets != []`; plus the user flags `traefik`, `containers`, `postgres`, `zfsMembers` (all default `false`).
 
-### 6.2 Host exporters (`systm--observability-host-exporters`)
+### 6.2 Host exporters (`servc--host-exporters`)
 
-Node and smartctl exporters live in their own module so they can run without Prometheus. Options: `services.observability-host-exporters.{user, nodeExporter.{enable,port,listenAddress,textfileDir}, smartctl.{enable,port,listenAddress,devices}}` (there is no single top-level `enable`).
+Node and smartctl exporters live in their own module so they can run without Prometheus. Options: `snow.services.host-exporters.{user, nodeExporter.{enable,port,listenAddress,textfileDir}, smartctl.{enable,port,listenAddress,devices}}` (there is no single top-level `enable`).
 
 - **Node exporter** (`prometheus-node-exporter`, custom unit, runs as `cfg.user`, default `prometheus`; the user/group are `mkDefault`ed here so Prometheus' own definition wins when it is enabled). Listen `localhost:9100` by default. Collectors enabled: `pressure`, `processes`, `systemd` (+ restart metrics; only `.service`/`.timer` units), `hwmon`, `netclass`, `netdev`, and `textfile` when `textfileDir` is set. Filesystem collector excludes mountpoints `/dev|/proc|/run|/sys` and fs types incl. `nfs`, `nfs4`, `overlay`, `squashfs`, `tmpfs`-like pseudo types (NFS client mounts are not checked). ZFS metrics (`node_zfs_*`, `node_zfs_zpool_state`) come from node_exporter's default zfs collector.
   Hardening: `extraHardening` but with `SystemCallFilter=""`, `ProtectClock=false` (the timex collector needs `adjtimex`; otherwise `ClockDrift` goes silent), `ProtectProc=default`, `ProcSubset=all`, `RestrictAddressFamilies` incl. `AF_NETLINK`, `MemoryMax=256M`, `TasksMax=128`.
 - **smartctl exporter**: upstream module on `127.0.0.1:9633`; the unit is given `CAP_SYS_RAWIO` (ambient + bounding), `DeviceAllow` for `/dev/sd*` and `/dev/nvme*` (read), `PrivateDevices=false`. `devices=[]` means scan.
 
-### 6.3 Alertmanager (`servc--observability-alertmanager`)
+### 6.3 Alertmanager (`servc--alertmanager`)
 
 Delegates to upstream `services.prometheus.alertmanager` (DynamicUser, state under `/var/lib/private/alertmanager`, amtool config check, envsubst of `$VAR`). The module assembles `configuration` from typed options and deep-merges `extraConfig` over it (`recursiveUpdate`; lists such as `receivers` are replaced, not merged).
 
@@ -318,7 +318,7 @@ Delegates to upstream `services.prometheus.alertmanager` (DynamicUser, state und
 - **Assertions:** SSL needs domain; every route/default receiver name must exist in `receivers`; env-file/checkConfig; cluster peers need firewall.
 - **Options:** `enable, port, listenAddress, domain, externalUrl, enableSSL, package, openFirewall, checkConfig, environmentFile, clusterPeers, clusterPort, global.*, defaultReceiver, route.{groupBy,groupWait,groupInterval,repeatInterval,routes}, receivers, inhibitRules, timeIntervals, extraConfig` (and `secretsFile` from the sops module). Route submodule: `receiver, matchers, groupBy, groupWait, groupInterval, repeatInterval, continue, muteTimeIntervals`.
 
-### 6.4 ntfy (`servc--observability-ntfy`)
+### 6.4 ntfy (`servc--ntfy`)
 
 Custom unit `ntfy` (user/group `ntfy`, `extraHardening`). `preStart` renders `server.yml` (mode 640) from an attrset.
 
@@ -327,7 +327,7 @@ Custom unit `ntfy` (user/group `ntfy`, `extraHardening`). `preStart` renders `se
 - **Assertions:** SSL needs domain; `auth.users` needs `auth.enable` and an env file; SMTP needs a domain; attachments need `cacheFile`.
 - **Firebase** key via `Environment=NTFY_FIREBASE_KEY_FILE=…` (opt.).
 
-### 6.5 Loki (`servc--observability-loki`)
+### 6.5 Loki (`servc--loki`)
 
 Custom unit `loki` (user/group `loki`, `extraHardening`, `TimeoutStopSec=5min` so WAL flush on stop isn't killed). The config attrset lives in `loki/_internals/rendered.nix` (exposed to CI as `flake.lib.lokiRendered`) and is rendered in `preStart` to `<dataDir>/loki.yaml`.
 
@@ -339,7 +339,7 @@ Custom unit `loki` (user/group `loki`, `extraHardening`, `TimeoutStopSec=5min` s
 - **Validation:** the `loki-config` check renders the config for the `stable` test host and runs `loki -verify-config`.
 - **Assertions:** SSL needs domain; ruler needs `alertmanagerUrl`.
 
-### 6.6 Alloy (`servc--observability-alloy`)
+### 6.6 Alloy (`servc--alloy`)
 
 Custom unit `alloy` (user/group `alloy`, member of `systemd-journal`; `allowJIT`, `extraHardening`, with `/proc` fully visible). Runs `alloy run --disable-reporting --server.http.listen-addr=127.0.0.1:<port> --storage.path=/var/lib/alloy/data /var/lib/alloy/config.alloy`. `preStart` installs the generated config. The base pipeline text is in `alloy/_internals/rendered.nix`; `flake.lib.alloyRendered` returns base plus `extraConfig` for CI (`alloy-config` check: `alloy fmt`).
 
@@ -352,7 +352,7 @@ Custom unit `alloy` (user/group `alloy`, member of `systemd-journal`; `allowJIT`
 - `lokiUrl` can point at a Loki elsewhere; set `afterLocalLoki=false` if no Loki runs on the host.
 - `extraUsers` adds users to the `alloy` group.
 
-### 6.7 Grafana (`servc--observability-grafana`)
+### 6.7 Grafana (`servc--grafana`)
 
 Custom unit `grafana` (user/group `grafana`, `extraHardening`, `UMask=0027`). Configured entirely by `GF_*` environment variables (paths under `<dataDir>`: `data`, `logs`, `plugins`, `provisioning`, `dashboards`; sqlite DB `data/grafana.db`; analytics, sign-up, Gravatar, news feed all off; anonymous access off unless `allowAnonymous`).
 
@@ -412,7 +412,7 @@ Alert names and these labels are part of the public contract (`public-api.md`); 
 
 ### 7.3 Feature gating
 
-Rules may carry `requires = "<flag>"`; they load only when the flag is true (and the attribute is stripped). Flags: `traefik`, `containers`, `postgres`, `backup`, `dns`, `blackboxProbes`, `alertmanagerWired`, `zfsMembers`. Groups marked `core = true` load even when `maintenance.enable=false`: `observability_stack`, `stack_self_health`, `maintenance_metrics`. `ExpectedMountMissing` is generated once per entry in `maintenance.expectedMounts` (host option, not exposed by the stack). The user-set flags are options under `services.observability-prometheus.maintenance.alerts.features.*` (all default `false`); the stack turns on `traefik`, `containers` and `postgres` from `integrations.*`; `zfsMembers` is for the consumer to set, together with the textfile metrics in `docs/operations/zfs-metrics.md`.
+Rules may carry `requires = "<flag>"`; they load only when the flag is true (and the attribute is stripped). Flags: `traefik`, `containers`, `postgres`, `backup`, `dns`, `blackboxProbes`, `alertmanagerWired`, `zfsMembers`. Groups marked `core = true` load even when `maintenance.enable=false`: `observability_stack`, `stack_self_health`, `maintenance_metrics`. `ExpectedMountMissing` is generated once per entry in `maintenance.expectedMounts` (host option, not exposed by the stack). The user-set flags are options under `snow.services.prometheus.maintenance.alerts.features.*` (all default `false`); the stack turns on `traefik`, `containers` and `postgres` from `integrations.*`; `zfsMembers` is for the consumer to set, together with the textfile metrics in `docs/operations/zfs-metrics.md`.
 
 ### 7.4 Alert catalogue (Prometheus)
 
@@ -515,10 +515,10 @@ sops-nix, age-encrypted, **optional** (ADR-009): the stack does not import the `
 
 | Secret | File (supplied by the consumer) | Format | Consumer | Notes |
 |---|---|---|---|---|
-| `ALERTMANAGER_ENV` | the file named by `services.observability-alertmanager.secretsFile` | **dotenv** | Alertmanager (`EnvironmentFile`, read by systemd as root; owner left root because of DynamicUser); `ntfy-provision` (same file) | Keys used by the stack: `NTFY_ALERTMANAGER_PASSWORD`, `NTFY_READER_PASSWORD`. Other `$VAR`s for Slack/PagerDuty/SMTP are supported. `restartUnits=alertmanager.service` (plus `ntfy-provision.service` when ntfy auth is on) |
-| `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_SECRET_KEY` | the file named by `services.observability-grafana.secretsFile` | yaml | Grafana via `__FILE` variables | owner/group = Grafana user/group; `restartUnits=grafana.service`; wired with `mkDefault` |
+| `ALERTMANAGER_ENV` | the file named by `snow.services.alertmanager.secretsFile` | **dotenv** | Alertmanager (`EnvironmentFile`, read by systemd as root; owner left root because of DynamicUser); `ntfy-provision` (same file) | Keys used by the stack: `NTFY_ALERTMANAGER_PASSWORD`, `NTFY_READER_PASSWORD`. Other `$VAR`s for Slack/PagerDuty/SMTP are supported. `restartUnits=alertmanager.service` (plus `ntfy-provision.service` when ntfy auth is on) |
+| `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_SECRET_KEY` | the file named by `snow.services.grafana.secretsFile` | yaml | Grafana via `__FILE` variables | owner/group = Grafana user/group; `restartUnits=grafana.service`; wired with `mkDefault` |
 
-`secretsFile` has no default; the consumer owns the encrypted values, the age recipients and the key location. The `reader` password is what `mon-check` needs as `MON_NTFY_AUTH=reader:<pw>`. `sops.age.keyFile` is the consumer's global setting, not set here. Without the sops modules set `services.observability-alertmanager.environmentFile`, `services.observability-grafana.{credentialsFile,secretKeyFile}` and `services.observability.notifications.ntfyAuth.environmentFile` directly.
+`secretsFile` has no default; the consumer owns the encrypted values, the age recipients and the key location. The `reader` password is what `mon-check` needs as `MON_NTFY_AUTH=reader:<pw>`. `sops.age.keyFile` is the consumer's global setting, not set here. Without the sops modules set `snow.services.alertmanager.environmentFile`, `snow.services.grafana.{credentialsFile,secretKeyFile}` and `services.observability.notifications.ntfyAuth.environmentFile` directly.
 
 ---
 
@@ -672,12 +672,12 @@ nix run github:Temhr/observability/<tag>#mon-unitdiff -- <old-system> <new-syste
 | Target down | `curl localhost:<port>/metrics`; service journal; firewall for remote scrapes (exporters are loopback by default) → *ServiceDown*, *HostDown* |
 | Grafana dashboard missing/old | `journalctl -u grafana` (`grafana-setup:` lines); JSON must be `git add`ed; lint rules in §13; uid clashes |
 | Grafana panels "No data" for Loki | datasource uid must be `loki`; `curl localhost:3100/loki/api/v1/labels` |
-| "Time since each timer last fired" is empty or short | `services.observability-grafana.timersRegex` (default `nixos-upgrade.timer\|nix-gc.timer`) must match your timers |
+| "Time since each timer last fired" is empty or short | `snow.services.grafana.timersRegex` (default `nixos-upgrade.timer\|nix-gc.timer`) must match your timers |
 | No logs in Loki | `systemctl status alloy`; `alloy` UI on `127.0.0.1:12345`; `AlloyDroppingEntries`; Loki rate limits (`LokiDiscardingSamples`) |
 | Maintenance entries not in Loki | the maintenance log path must not end in `.log`; `loki.maintenance.enable = true`; Alloy can read the file (0664); `lokiJob` still the label the dashboard queries |
 | ZFS member/scrub alerts never fire | `zfsMembers` is off by default; enable it and provide the textfile metrics (`docs/operations/zfs-metrics.md`); an absent metric never alerts |
 | `NvidiaXid` never fires | `integrations.nvidia.enable` is off by default |
-| Alert fires but no runbook link | `runbook` annotation only on deployed rules, requires `services.observability-prometheus.runbookBaseUrl` to be set |
+| Alert fires but no runbook link | `runbook` annotation only on deployed rules, requires `snow.services.prometheus.runbookBaseUrl` to be set |
 | `nix flake check` fails `runbook-coverage` / `loki-runbook-coverage` | Add `docs/runbooks/<Alert>.md` or a line in `_todo.txt` |
 | `nix flake check` fails a rule test | Exact label/annotation match required; test rules have no `condition` label |
 | `nix flake check` fails `golden-domain-effects` | The side effects of `domain` changed. If intended: `nix build .#goldens -o /tmp/g && cp -L /tmp/g/*.json flake/ci/_golden/`, and say so in the CHANGELOG |
@@ -698,15 +698,15 @@ nix run github:Temhr/observability/<tag>#mon-unitdiff -- <old-system> <new-syste
 4. Add a test case to `flake/ci/_tests/prometheus/rules.test.yml`.
 5. `git add -A && nix fmt -- . && nix flake check`.
 
-**Add a log alert.** Append a rule to the `journal` group in `stacks/observability.nix` (`services.observability-loki.ruler.groups`); set `instance = "{{ $labels.host }}"` plus `severity`, `category`, `checklist_section`. To make it opt-in, put the rule behind `lib.optional cfg.integrations.<name>.enable` in the `rules` list (keep the order of the other rules) and add the option beside `integrations.nvidia.enable`. Write the runbook: `loki-runbook-coverage` fails without it.
+**Add a log alert.** Append a rule to the `journal` group in `stacks/observability.nix` (`snow.services.loki.ruler.groups`); set `instance = "{{ $labels.host }}"` plus `severity`, `category`, `checklist_section`. To make it opt-in, put the rule behind `lib.optional cfg.integrations.<name>.enable` in the `rules` list (keep the order of the other rules) and add the option beside `integrations.nvidia.enable`. Write the runbook: `loki-runbook-coverage` fails without it.
 
-**Add a scrape target.** Host-specific: `services.observability-prometheus.extraScrapeConfigs = [{ job_name = "x"; static_configs = [{ targets = ["127.0.0.1:1234"]; }]; }];`. Fleet-wide: add a `scrapeJob` to the stack, or an `integrations.*` entry plus an alert feature flag.
+**Add a scrape target.** Host-specific: `snow.services.prometheus.extraScrapeConfigs = [{ job_name = "x"; static_configs = [{ targets = ["127.0.0.1:1234"]; }]; }];`. Fleet-wide: add a `scrapeJob` to the stack, or an `integrations.*` entry plus an alert feature flag.
 
-**Add a probe.** Set `services.observability-prometheus.maintenance.exporters.blackbox.{httpTargets,sslTargets,dnsTargets,tcpTargets,icmpTargets,httpInsecureTargets}` (requires `maintenance.enable`). The stack fills `icmpTargets` and `tcpTargets` from `probes.*`.
+**Add a probe.** Set `snow.services.prometheus.maintenance.exporters.blackbox.{httpTargets,sslTargets,dnsTargets,tcpTargets,icmpTargets,httpInsecureTargets}` (requires `maintenance.enable`). The stack fills `icmpTargets` and `tcpTargets` from `probes.*`.
 
 **Add a dashboard.** Drop `<name>.json` into `modules/nixos/grafana/dashboards/` (needs `uid`, `title`, `schemaVersion`; `steps[0].value = null`; unit `d` not `days`; use `${DS_PROMETHEUS}` or uid `loki`; include the hidden `prometheus_url` constant variable for deep-links), `git add`, then either add it to the module's default `dashboards` or enable per host with `extraDashboards = ["<name>"]`. A value a consumer must set (like the timer list) becomes a hidden constant variable (`timers_regex` is the example) filled from a Grafana option in the `jq` step of `grafana-provision`.
 
-**Add a receiver/channel.** Set `notifications.useNtfy = false` (or add alongside), define `services.observability-alertmanager.receivers` and `route.routes`, put secrets in the Alertmanager environment file as `KEY=value` and reference `$KEY`. Receiver names are asserted at eval time.
+**Add a receiver/channel.** Set `notifications.useNtfy = false` (or add alongside), define `snow.services.alertmanager.receivers` and `route.routes`, put secrets in the Alertmanager environment file as `KEY=value` and reference `$KEY`. Receiver names are asserted at eval time.
 
 **Add a monitored service to the consumer's fleet.** Expose `/metrics`, add a scrape job (host: `extraScrapeConfigs`; generally useful: a stack `scrapeJob` upstream), add alerts and runbooks, optionally a dashboard.
 
@@ -728,12 +728,12 @@ services.observability.{enable, access.{interfaces,expose}, publicHost, dataDir,
                         prometheus.{maintenance.enable,retention,retentionSize,scrapeInterval},
                         loki.{retention,maintenance.enable}, notifications.{ntfyAuth.enable,separateCritical,useNtfy,topics},
                         integrations.{traefik,cadvisor,postgres,nvidia}, probes.*}
-services.observability-prometheus.{extraScrapeConfigs, maintenance.expectedMounts, maintenance.alerts.features.*,
+snow.services.prometheus.{extraScrapeConfigs, maintenance.expectedMounts, maintenance.alerts.features.*,
                                    maintenance.exporters.blackbox.*, maintenance.exporters.smartctl.devices}
-services.observability-alertmanager.{receivers, route.routes, inhibitRules, extraConfig, environmentFile | secretsFile}
-services.observability-grafana.{extraDashboards, timersRegex, allowAnonymous, provisioning.datasources, credentialsFile, secretKeyFile | secretsFile}
-services.observability-loki.{ruler.groups, retentionStreams}
-services.observability-host-exporters.{nodeExporter.{enable,listenAddress,textfileDir}, smartctl.{enable,listenAddress}}
+snow.services.alertmanager.{receivers, route.routes, inhibitRules, extraConfig, environmentFile | secretsFile}
+snow.services.grafana.{extraDashboards, timersRegex, allowAnonymous, provisioning.datasources, credentialsFile, secretKeyFile | secretsFile}
+snow.services.loki.{ruler.groups, retentionStreams}
+snow.services.host-exporters.{nodeExporter.{enable,listenAddress,textfileDir}, smartctl.{enable,listenAddress}}
 services.observability-maintenance-log.{logPath, textfileDir, lokiJob}
 ```
 
@@ -802,12 +802,12 @@ modules = [
   };
 
   # secrets: files the consumer owns (sops-nix; the nsops modules above wire them)
-  services.observability-alertmanager.secretsFile = ./secrets/alertmanager.env;
-  services.observability-grafana.secretsFile = ./secrets/grafana.yaml;
+  snow.services.alertmanager.secretsFile = ./secrets/alertmanager.env;
+  snow.services.grafana.secretsFile = ./secrets/grafana.yaml;
 
-  services.observability-prometheus.maintenance.expectedMounts = [ "/data" ];
-  services.observability-prometheus.maintenance.alerts.features.zfsMembers = true;   # ZFS host only, with the textfile metrics
-  services.observability-grafana.extraDashboards = [ "zfs-monitoring" ];            # ZFS host only
-  services.observability-grafana.timersRegex = "nixos-upgrade.timer|nix-gc.timer|backup.timer";
+  snow.services.prometheus.maintenance.expectedMounts = [ "/data" ];
+  snow.services.prometheus.maintenance.alerts.features.zfsMembers = true;   # ZFS host only, with the textfile metrics
+  snow.services.grafana.extraDashboards = [ "zfs-monitoring" ];            # ZFS host only
+  snow.services.grafana.timersRegex = "nixos-upgrade.timer|nix-gc.timer|backup.timer";
 }
 ```

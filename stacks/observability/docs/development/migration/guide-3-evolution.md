@@ -752,9 +752,9 @@ nix flake check --print-build-logs
 
 ### 5.1 The rename map (a decision: record it in ADR-010 first)
 
-ADR-003 settles three things and leaves two open. **Settled:** names are the API; renaming happens in Guide 3 with `mkRenamedOptionModule` aliases kept for one minor release; the category prefixes `servc--`, `systm--`, `stack--`, `nsops--` **stay** (decision 4). **Open (decision 5):** generic (`servc--loki`) or product-scoped (`servc--observability-loki`) names, to be decided before 1.0 in a *superseding ADR*. So the rename needs an ADR, and the numbers 010–012 are reserved for Guide 3 in your ADR index.
+ADR-003 settles three things and leaves two open. **Settled:** names are the API; renaming happens in Guide 3 with `mkRenamedOptionModule` aliases kept for one minor release; the category prefixes `servc--`, `systm--`, `stack--`, `nsops--` **stay** (decision 4). **Open (decision 5):** generic (`servc--loki`) or product-scoped (`servc--loki`) names, to be decided before 1.0 in a *superseding ADR*. So the rename needs an ADR, and the numbers 010–012 are reserved for Guide 3 in your ADR index.
 
-My recommendation is **product-scoped**: you already merge another flake's `nixosModules` into yours (`flake/observability.nix` does `flake.nixosModules = inputs.observability.nixosModules`), so a generic `servc--loki` could collide with a module of your own, or of anyone else's. Option names are flat (`services.observability-loki`, not `services.observability.loki`) because the stack's aggregator already declares `services.nixlab-observability.loki.*` and `.prometheus.*`; a nested service namespace would collide with those.
+My recommendation is **product-scoped**: you already merge another flake's `nixosModules` into yours (`flake/observability.nix` does `flake.nixosModules = inputs.observability.nixosModules`), so a generic `servc--loki` could collide with a module of your own, or of anyone else's. Option names are flat (`snow.services.loki`, not `services.observability.loki`) because the stack's aggregator already declares `services.nixlab-observability.loki.*` and `.prometheus.*`; a nested service namespace would collide with those.
 
 Write `docs/architecture/decisions/ADR-010-final-names.md`:
 ```markdown
@@ -784,25 +784,25 @@ Add a row for 010 (and 011, §11.1) to `docs/architecture/decisions/README.md`.
 `docs/development/migration/rename-map.txt` (two whitespace-separated columns: old, new). `stack--observability` **does not change**, which also means nixlab's `stack--observability-nixlab` adapter is never touched by the script:
 
 ```
-servc--prometheus-nixlab             servc--observability-prometheus
-servc--alertmanager-nixlab           servc--observability-alertmanager
-servc--ntfy-nixlab                   servc--observability-ntfy
-servc--loki-nixlab                   servc--observability-loki
-servc--alloy-nixlab                  servc--observability-alloy
-servc--grafana-nixlab                servc--observability-grafana
-systm--host-exporters-nixlab         systm--observability-host-exporters
+servc--prometheus-nixlab             servc--prometheus
+servc--alertmanager-nixlab           servc--alertmanager
+servc--ntfy-nixlab                   servc--ntfy
+servc--loki-nixlab                   servc--loki
+servc--alloy-nixlab                  servc--alloy
+servc--grafana-nixlab                servc--grafana
+systm--host-exporters-nixlab         servc--host-exporters
 systm--maintenance-log-nixlab        systm--observability-maintenance-log
 systm--observability-backup-nixlab   systm--observability-backup
 nsops--alertmanager                  nsops--observability-alertmanager
 nsops--grafana                       nsops--observability-grafana
 services.nixlab-observability        services.observability
-services.prometheus-nixlab           services.observability-prometheus
-services.alertmanager-nixlab         services.observability-alertmanager
-services.ntfy-nixlab                 services.observability-ntfy
-services.loki-nixlab                 services.observability-loki
-services.alloy-nixlab                services.observability-alloy
-services.grafana-nixlab              services.observability-grafana
-services.host-exporters-nixlab       services.observability-host-exporters
+services.prometheus-nixlab           snow.services.prometheus
+services.alertmanager-nixlab         snow.services.alertmanager
+services.ntfy-nixlab                 snow.services.ntfy
+services.loki-nixlab                 snow.services.loki
+services.alloy-nixlab                snow.services.alloy
+services.grafana-nixlab              snow.services.grafana
+services.host-exporters-nixlab       snow.services.host-exporters
 services.maintenance-log-nixlab      services.observability-maintenance-log
 services.observability-backup-nixlab services.observability-backup
 ```
@@ -836,7 +836,7 @@ Create `compat/checks.nix` (temporary: it is deleted in 0.4.0 and is outside the
   perSystem = {pkgs, system, ...}: let
     harness = import ../flake/ci/_harness {inherit inputs self;};
     nm = self.nixosModules;
-    newNames = ["default" "servc--observability-prometheus" "servc--observability-alertmanager" "servc--observability-ntfy" "servc--observability-loki" "servc--observability-alloy" "servc--observability-grafana" "systm--observability-host-exporters" "systm--observability-maintenance-log" "systm--observability-backup" "nsops--observability-alertmanager" "nsops--observability-grafana"];
+    newNames = ["default" "servc--prometheus" "servc--alertmanager" "servc--ntfy" "servc--loki" "servc--alloy" "servc--grafana" "servc--host-exporters" "systm--observability-maintenance-log" "systm--observability-backup" "nsops--observability-alertmanager" "nsops--observability-grafana"];
     oldNames = ["servc--prometheus-nixlab" "servc--alertmanager-nixlab" "servc--ntfy-nixlab" "servc--loki-nixlab" "servc--alloy-nixlab" "servc--grafana-nixlab" "systm--host-exporters-nixlab" "systm--maintenance-log-nixlab" "systm--observability-backup-nixlab" "nsops--alertmanager" "nsops--grafana"];
     missing = lib.filter (n: !(nm ? ${n})) (newNames ++ oldNames);
     aliases = builtins.fromJSON (builtins.readFile ./option-aliases.json);
@@ -1195,7 +1195,7 @@ Then: (1) replace every old name with the new one and add a **Deprecated names**
 ### Added
 - Product-scoped names (ADR-010), `default` module, stable module keys, hermetic `mon-*` packages.
 - Checks: `port-defaults`, `loki-config`, `alloy-config`, `loki-runbook-coverage`, `golden-domain-effects`, `double-import`, `options-doc-fresh`, `docs-links`, compat checks; `vm-smoke` package.
-- Options: `services.observability-loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`.
+- Options: `snow.services.loki.retentionStreams`, `services.observability-maintenance-log.lokiJob`, `services.observability.integrations.nvidia.enable`.
 ```
 **Check / Commit:**
 ```bash
@@ -1485,18 +1485,18 @@ This rewrites the option names in `profile-base`, `profile-desktop`, `profile-na
       probes.tcpTargets = lib.mkDefault registryTcpTargets;
       integrations.nvidia.enable = lib.mkDefault true;   # Part 11.2 narrows this
     };
-    services.observability-prometheus.maintenance.alerts.features.zfsMembers = lib.mkDefault true;
-    services.observability-grafana.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer";
+    snow.services.prometheus.maintenance.alerts.features.zfsMembers = lib.mkDefault true;
+    snow.services.grafana.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer";
 
-    services.observability-alertmanager.secretsFile = lib.mkDefault ../sops/alertmanager.env;
-    services.observability-grafana.secretsFile = lib.mkDefault ../sops/grafana.yaml;
+    snow.services.alertmanager.secretsFile = lib.mkDefault ../sops/alertmanager.env;
+    snow.services.grafana.secretsFile = lib.mkDefault ../sops/grafana.yaml;
 
     # Plain assignment on purpose (lists merge; mkDefault would be dropped if a host set its own).
-    services.observability-loki.extraUsers = mainUsers;
-    services.observability-grafana.extraUsers = mainUsers;
-    services.observability-alloy.extraUsers = mainUsers;
-    services.observability-ntfy.extraUsers = mainUsers;
-    services.observability-prometheus.extraUsers = mainUsers;
+    snow.services.loki.extraUsers = mainUsers;
+    snow.services.grafana.extraUsers = mainUsers;
+    snow.services.alloy.extraUsers = mainUsers;
+    snow.services.ntfy.extraUsers = mainUsers;
+    snow.services.prometheus.extraUsers = mainUsers;
   };
 }
 ```
@@ -1596,9 +1596,9 @@ Extracted from [nixlab](https://github.com/Temhr/nixlab), where it still runs th
         observability.nixosModules.default
         {
           services.observability.enable = true;
-          services.observability-alertmanager.environmentFile = "/run/secrets/alertmanager.env";
-          services.observability-grafana.credentialsFile = "/run/secrets/grafana-admin";
-          services.observability-grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
+          snow.services.alertmanager.environmentFile = "/run/secrets/alertmanager.env";
+          snow.services.grafana.credentialsFile = "/run/secrets/grafana-admin";
+          snow.services.grafana.secretKeyFile = "/run/secrets/grafana-secret-key";
         }
       ];
     };
@@ -1658,7 +1658,7 @@ The README you showed me predates the extraction (it still lists `modules/nixos/
 | *Top-Level Folder Reference*: `flake/` table | Replace the `observability-checks.nix` row with `observability-integration.nix` (runs the observability flake's host checks against real nixlab hosts). Delete the *Known exception* paragraph about Prometheus importing host-exporters. |
 | *Top-Level Folder Reference*: `docs/`, `bin/` | `docs/` = wiki + migration guides only; `bin/` no longer lists `mon-*`. |
 | *Daily Commands* | `nix flake check` comment: "eval + pre-commit + observability integration checks". Replace `bin/mon-check.sh` with `nix run github:Temhr/observability/v0.3.0#mon-check`. |
-| *Adding a New Service Module* §4 | "Make it observable": add a scrape job via `services.observability-prometheus.extraScrapeConfigs`; for an alert or dashboard that is generally useful, contribute it to the observability repo (its `docs/development/extending.md`). |
+| *Adding a New Service Module* §4 | "Make it observable": add a scrape job via `snow.services.prometheus.extraScrapeConfigs`; for an alert or dashboard that is generally useful, contribute it to the observability repo (its `docs/development/extending.md`). |
 | *Observability Stack* section | Replace with the text below. |
 
 Replacement section:
@@ -1681,8 +1681,8 @@ nixlab owns one **adapter**, `stacks/observability-nixlab.nix` (`stack--observab
 **Profiles** enable the stack on every host (`profile-base`) and set per-role exposure and mounts (`profile-desktop`, `profile-nas`). **Per-host overrides:**
 ```nix
 services.observability.access.interfaces = [ "eno1" ];
-services.observability-prometheus.maintenance.expectedMounts = [ "/data" ];
-services.observability-grafana.extraDashboards = [ "zfs-monitoring" ];   # ZFS host only
+snow.services.prometheus.maintenance.expectedMounts = [ "/data" ];
+snow.services.grafana.extraDashboards = [ "zfs-monitoring" ];   # ZFS host only
 ```
 **Operating:** `nix run github:Temhr/observability/<tag>#mon-check` (add `-- --fire-test` for an end-to-end alert).
 **Upgrading:** change the tag in `flake.nix`, `nix flake lock --update-input observability`, read the observability CHANGELOG, `nix flake check`, build all hosts, canary one with `nixos-rebuild test`, then roll out. The tag is pinned so the auto-update modules cannot move it.

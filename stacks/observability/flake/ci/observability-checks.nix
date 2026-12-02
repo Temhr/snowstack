@@ -45,11 +45,11 @@
           {
             # All five service modules declare `domain`. openFirewall = true makes the golden capture the 80/443 rules too.
             services.observability.openFirewall = true;
-            services.observability-loki.domain = "loki.example.test";
-            services.observability-prometheus.domain = "prometheus.example.test";
-            services.observability-alertmanager.domain = "alertmanager.example.test";
-            services.observability-grafana.domain = "grafana.example.test";
-            services.observability-ntfy.domain = "ntfy.example.test";
+            snow.services.loki.domain = "loki.example.test";
+            snow.services.prometheus.domain = "prometheus.example.test";
+            snow.services.alertmanager.domain = "alertmanager.example.test";
+            snow.services.grafana.domain = "grafana.example.test";
+            snow.services.ntfy.domain = "ntfy.example.test";
           }
         ];
       };
@@ -109,11 +109,11 @@
         }
         {
           name = "loki-ruler.json";
-          path = dump "loki-ruler.json" c.services.observability-loki.ruler.groups;
+          path = dump "loki-ruler.json" c.snow.services.loki.ruler.groups;
         }
         {
           name = "datasources.json";
-          path = dump "datasources.json" c.services.observability-grafana.provisioning.datasources;
+          path = dump "datasources.json" c.snow.services.grafana.provisioning.datasources;
         }
         {
           name = "loki.json";
@@ -153,7 +153,7 @@
         # >>> SPOT D: a new check goes here, directly under this `// {` line
         nvidia-gated = let
           on = harness.mkTestHost {modules = [harness.minimalStack {services.observability.integrations.nvidia.enable = true;}];};
-          rules = h: builtins.toJSON h.config.services.observability-loki.ruler.groups;
+          rules = h: builtins.toJSON h.config.snow.services.loki.ruler.groups;
         in
           assert !(lib.hasInfix "NvidiaXid" (rules hosts.minimal));
           assert lib.hasInfix "NvidiaXid" (rules on);
@@ -185,7 +185,7 @@
 
         loki-runbook-coverage = pkgs.runCommand "loki-runbook-coverage" {nativeBuildInputs = [pkgs.jq];} ''
           jq -r '[.. | objects | .alert? // empty] | unique[]' \
-            ${toJson "loki-groups.json" hosts.stable.config.services.observability-loki.ruler.groups} > alerts.txt
+            ${toJson "loki-groups.json" hosts.stable.config.snow.services.loki.ruler.groups} > alerts.txt
           [ -s alerts.txt ] || { echo "found no Loki alerts: did the structure change?"; exit 1; }
           missing=0
           for a in $(cat alerts.txt); do
@@ -200,17 +200,17 @@
         port-defaults = let
           s = hosts.minimal.config.services;
           got = {
-            ntfy = s.observability-ntfy.port;
-            loki = s.observability-loki.port;
-            lokiGrpc = s.observability-loki.grpcPort;
-            grafana = s.observability-grafana.port;
-            prometheus = s.observability-prometheus.port;
-            blackbox = s.observability-prometheus.blackboxPort;
-            smartctl = s.observability-prometheus.smartctlPort;
-            systemdExporter = s.observability-prometheus.systemdExporterPort;
-            alertmanager = s.observability-alertmanager.port;
-            alertmanagerCluster = s.observability-alertmanager.clusterPort;
-            alloy = s.observability-alloy.port;
+            ntfy = hosts.minimal.config.snow.services.ntfy.port;
+            loki = hosts.minimal.config.snow.services.loki.port;
+            lokiGrpc = hosts.minimal.config.snow.services.loki.grpcPort;
+            grafana = hosts.minimal.config.snow.services.grafana.port;
+            prometheus = hosts.minimal.config.snow.services.prometheus.port;
+            blackbox = hosts.minimal.config.snow.services.prometheus.blackboxPort;
+            smartctl = hosts.minimal.config.snow.services.prometheus.smartctlPort;
+            systemdExporter = hosts.minimal.config.snow.services.prometheus.systemdExporterPort;
+            alertmanager = hosts.minimal.config.snow.services.alertmanager.port;
+            alertmanagerCluster = hosts.minimal.config.snow.services.alertmanager.clusterPort;
+            alloy = hosts.minimal.config.snow.services.alloy.port;
           };
           want = {
             ntfy = 2586;
@@ -237,7 +237,7 @@
           '';
 
         runbook-url-consistent = pkgs.runCommand "runbook-url-consistent" {} ''
-          test "${hosts.minimal.config.services.observability-prometheus.runbookBaseUrl}" = "${(prometheusMaintenanceAlerts {features = allFeatures;}).runbookBase or hosts.minimal.config.services.observability-prometheus.runbookBaseUrl}"
+          test "${hosts.minimal.config.snow.services.prometheus.runbookBaseUrl}" = "${(prometheusMaintenanceAlerts {features = allFeatures;}).runbookBase or hosts.minimal.config.snow.services.prometheus.runbookBaseUrl}"
           touch $out
         '';
 

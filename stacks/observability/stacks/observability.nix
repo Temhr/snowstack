@@ -1,4 +1,4 @@
-{self, ...}: {
+{self, inputs, ...}: {
   flake.nixosModules.stack--observability = self.lib.obsLib.keyed "observability:stacks" ({
     config,
     lib,
@@ -10,11 +10,11 @@
     # Resolved ports. Single source of truth: each service's option default, or a plain assignment in a host file.
     # The stack never owns port numbers.
     port = {
-      grafana = svc.observability-grafana.port;
-      loki = svc.observability-loki.port;
-      prometheus = svc.observability-prometheus.port;
-      alertmanager = svc.observability-alertmanager.port;
-      ntfy = svc.observability-ntfy.port;
+      grafana = config.snow.services.grafana.port;
+      loki = config.snow.services.loki.port;
+      prometheus = config.snow.services.prometheus.port;
+      alertmanager = config.snow.services.alertmanager.port;
+      ntfy = config.snow.services.ntfy.port;
     };
     scrapeJob = name: target: {
       job_name = name;
@@ -103,7 +103,7 @@
     };
 
     # Tapping a notification opens Grafana (only when an external URL is resolved).
-    clickParams = lib.optional (svc.observability-grafana.externalUrl != null) "click=${lib.escapeURL svc.observability-grafana.externalUrl}";
+    clickParams = lib.optional (config.snow.services.grafana.externalUrl != null) "click=${lib.escapeURL config.snow.services.grafana.externalUrl}";
 
     # Alertmanager receiver that publishes to one ntfy topic.
     mkNtfyReceiverTo = topic: name: extraParams: let
@@ -160,12 +160,12 @@
     allTopics = [cfg.notifications.ntfyTopic] ++ map topicName (lib.attrNames cfg.notifications.topics);
   in {
     imports = [
-      self.nixosModules.servc--observability-alertmanager
-      self.nixosModules.servc--observability-grafana
-      self.nixosModules.servc--observability-alloy
-      self.nixosModules.servc--observability-loki
-      self.nixosModules.servc--observability-prometheus
-      self.nixosModules.servc--observability-ntfy
+      inputs.snowbank.nixosModules.servc--alertmanager
+      inputs.snowbank.nixosModules.servc--grafana
+      inputs.snowbank.nixosModules.servc--alloy
+      inputs.snowbank.nixosModules.servc--loki
+      inputs.snowbank.nixosModules.servc--prometheus
+      inputs.snowbank.nixosModules.servc--ntfy
       self.nixosModules.systm--observability-maintenance-log
       self.nixosModules.systm--observability-backup
     ];
@@ -304,7 +304,7 @@
             Wire alertmanager to send alerts to the local ntfy instance via a
             webhook receiver. Set to false to define your own alertmanager
             receivers (Slack, PagerDuty, etc.) instead — see
-            services.observability-alertmanager.receivers on the host config.
+            snow.services.alertmanager.receivers on the host config.
           '';
         };
 
@@ -321,8 +321,8 @@
         ntfyAuth.enable = lib.mkEnableOption "ntfy authentication with an Alertmanager writer and a reader account (needs NTFY_*_PASSWORD in the alertmanager secrets file)";
         ntfyAuth.environmentFile = lib.mkOption {
           type = lib.types.nullOr lib.types.path;
-          default = config.services.observability-alertmanager.environmentFile;
-          defaultText = lib.literalExpression "config.services.observability-alertmanager.environmentFile";
+          default = config.snow.services.alertmanager.environmentFile;
+          defaultText = lib.literalExpression "config.snow.services.alertmanager.environmentFile";
           description = ''
             File of KEY=VALUE lines read by ntfy-provision (NTFY_ALERTMANAGER_PASSWORD and friends).
             Defaults to the Alertmanager environment file; both need the same credentials.
@@ -393,7 +393,7 @@
         }
         {
           assertion = cfg.notifications.ntfyAuth.enable -> (cfg.notifications.ntfyAuth.environmentFile != null);
-          message = "services.observability.notifications.ntfyAuth.enable needs notifications.ntfyAuth.environmentFile (it defaults to services.observability-alertmanager.environmentFile). Provide a file containing the NTFY_*_PASSWORD variables.";
+          message = "services.observability.notifications.ntfyAuth.enable needs notifications.ntfyAuth.environmentFile (it defaults to snow.services.alertmanager.environmentFile). Provide a file containing the NTFY_*_PASSWORD variables.";
         }
         {
           assertion = lib.all (i: i != "") cfg.access.interfaces;
@@ -408,7 +408,7 @@
       #     additive; extend it, don't replace it.
       #   * Ports are never set here.
 
-      services.observability-grafana = {
+      snow.services.grafana = {
         enable = true;
         uid = lib.mkDefault 742;
         gid = lib.mkDefault 742;
@@ -417,7 +417,7 @@
         openFirewall = lib.mkDefault cfg.openFirewall;
       };
 
-      services.observability-loki = {
+      snow.services.loki = {
         enable = true;
         uid = lib.mkDefault 740;
         gid = lib.mkDefault 740;
@@ -434,7 +434,7 @@
         ];
       };
 
-      services.observability-prometheus = {
+      snow.services.prometheus = {
         enable = true;
         uid = lib.mkDefault 743;
         gid = lib.mkDefault 743;
@@ -452,7 +452,7 @@
         };
       };
 
-      services.observability-alertmanager = {
+      snow.services.alertmanager = {
         enable = true;
         listenAddress = lib.mkDefault (bindAddress "alertmanager");
         openFirewall = lib.mkDefault cfg.openFirewall;
@@ -486,7 +486,7 @@
           };
       };
 
-      services.observability-ntfy = {
+      snow.services.ntfy = {
         enable = true;
         uid = lib.mkDefault 744;
         gid = lib.mkDefault 744;
@@ -497,13 +497,13 @@
       };
 
       # Links in notifications, redirects and the web UIs.
-      services.observability-grafana.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.grafana}/");
-      services.observability-alertmanager.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.alertmanager}/");
-      services.observability-prometheus.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.prometheus}/");
-      services.observability-ntfy.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.ntfy}");
-      services.observability-grafana.prometheusUrl = lib.mkDefault (
-        if svc.observability-prometheus.externalUrl != null
-        then svc.observability-prometheus.externalUrl
+      snow.services.grafana.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.grafana}/");
+      snow.services.alertmanager.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.alertmanager}/");
+      snow.services.prometheus.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.prometheus}/");
+      snow.services.ntfy.externalUrl = lib.mkIf (cfg.publicHost != null) (lib.mkDefault "http://${cfg.publicHost}:${toString port.ntfy}");
+      snow.services.grafana.prometheusUrl = lib.mkDefault (
+        if config.snow.services.prometheus.externalUrl != null
+        then config.snow.services.prometheus.externalUrl
         else "http://localhost:${toString port.prometheus}"
       );
 
@@ -512,7 +512,7 @@
         allowedTCPPorts = map (name: port.${name}) cfg.access.expose;
       });
 
-      services.observability-ntfy.auth = lib.mkIf cfg.notifications.ntfyAuth.enable {
+      snow.services.ntfy.auth = lib.mkIf cfg.notifications.ntfyAuth.enable {
         enable = true;
         defaultAccess = "deny-all";
         environmentFile = cfg.notifications.ntfyAuth.environmentFile;
@@ -540,7 +540,7 @@
         ];
       };
 
-      services.observability-prometheus.maintenance.exporters.blackbox = {
+      snow.services.prometheus.maintenance.exporters.blackbox = {
         icmpTargets = lib.mkDefault (
           lib.optional (cfg.probes.gateway != null) cfg.probes.gateway
           ++ lib.filter (a: a != cfg.publicHost) cfg.probes.icmpTargets
@@ -548,7 +548,7 @@
         tcpTargets = lib.mkDefault cfg.probes.tcpTargets;
       };
 
-      services.observability-loki.ruler = {
+      snow.services.loki.ruler = {
         enable = lib.mkDefault true;
         alertmanagerUrl = "http://127.0.0.1:${toString port.alertmanager}";
         groups = [
@@ -611,10 +611,10 @@
       # The helper follows loki.maintenance.enable; Alloy tails its logPath.
       services.observability-maintenance-log = {
         enable = lib.mkDefault cfg.loki.maintenance.enable;
-        textfileDir = lib.mkIf cfg.prometheus.maintenance.enable svc.observability-host-exporters.nodeExporter.textfileDir;
+        textfileDir = lib.mkIf cfg.prometheus.maintenance.enable config.snow.services.host-exporters.nodeExporter.textfileDir;
       };
 
-      services.observability-alloy = {
+      snow.services.alloy = {
         enable = lib.mkDefault true;
         lokiUrl = lib.mkDefault "http://127.0.0.1:${toString port.loki}/loki/api/v1/push";
         uid = lib.mkDefault 741;
@@ -627,8 +627,8 @@
         dir = lib.mkDefault "${cfg.dataDir}/backup";
         sqliteFiles =
           ["${cfg.dataDir}/grafana/data/grafana.db"]
-          ++ lib.optional (svc.observability-ntfy.cacheFile != "") svc.observability-ntfy.cacheFile
-          ++ lib.optional svc.observability-ntfy.auth.enable "${svc.observability-ntfy.dataDir}/user.db";
+          ++ lib.optional (config.snow.services.ntfy.cacheFile != "") config.snow.services.ntfy.cacheFile
+          ++ lib.optional config.snow.services.ntfy.auth.enable "${config.snow.services.ntfy.dataDir}/user.db";
         plainFiles = [
           # Upstream Alertmanager runs with DynamicUser, so its real state lives under /var/lib/private/<StateDirectory>.
           "/var/lib/private/${config.systemd.services.alertmanager.serviceConfig.StateDirectory or "alertmanager"}"
@@ -637,7 +637,7 @@
       };
 
       # Grafana datasources (dashboards reference these uids).
-      services.observability-grafana.provisioning.datasources = [
+      snow.services.grafana.provisioning.datasources = [
         {
           name = "Prometheus";
           type = "prometheus";
@@ -664,29 +664,29 @@
       ];
 
       # Prometheus scrapes every service in the stack.
-      services.observability-prometheus.extraScrapeConfigs =
+      snow.services.prometheus.extraScrapeConfigs =
         [
           (scrapeJob "ntfy" (loopback port.ntfy))
           (scrapeJob "loki" (loopback port.loki))
           (scrapeJob "grafana" (loopback port.grafana))
           (scrapeJob "alertmanager" (loopback port.alertmanager))
         ]
-        ++ lib.optional svc.observability-alloy.enable
-        (scrapeJob "alloy" (loopback svc.observability-alloy.port))
+        ++ lib.optional config.snow.services.alloy.enable
+        (scrapeJob "alloy" (loopback config.snow.services.alloy.port))
         ++ lib.optional cfg.integrations.traefik.enable (scrapeJob "traefik" cfg.integrations.traefik.target)
         ++ lib.optional cfg.integrations.cadvisor.enable (scrapeJob "cadvisor" cfg.integrations.cadvisor.target)
         ++ lib.optional cfg.integrations.postgres.enable (scrapeJob "postgres" cfg.integrations.postgres.target);
 
-      services.observability-prometheus.maintenance.alerts.features = {
+      snow.services.prometheus.maintenance.alerts.features = {
         traefik = lib.mkDefault cfg.integrations.traefik.enable;
         containers = lib.mkDefault cfg.integrations.cadvisor.enable;
         postgres = lib.mkDefault cfg.integrations.postgres.enable;
       };
 
-      # Point Prometheus at Alertmanager. Neither servc--observability-prometheus nor
-      # servc--observability-alertmanager wire this automatically since they have no
+      # Point Prometheus at Alertmanager. Neither servc--prometheus nor
+      # servc--alertmanager wire this automatically since they have no
       # knowledge of each other — it has to happen at the aggregator level.
-      services.observability-prometheus.alertmanagerTargets = [
+      snow.services.prometheus.alertmanagerTargets = [
         "127.0.0.1:${toString port.alertmanager}"
       ];
     };
