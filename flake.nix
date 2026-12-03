@@ -7,7 +7,7 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
     snowbank = {
-      url = "github:Temhr/snowbank/v0.4.0A";
+      url = "github:Temhr/snowbank/v0.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.import-tree.follows = "import-tree";

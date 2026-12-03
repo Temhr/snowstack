@@ -1,6 +1,10 @@
 # Changelog
 
-## v0.7.0
+## 0.7.1
+
+- Fix the snowbank pin (v0.7.0 pointed at a snowbank tag that does not exist).
+
+## 0.7.0
 
 - maintenance-log and observability-backup moved to snowbank as services; the checklist is now an option the stack fills.
 
