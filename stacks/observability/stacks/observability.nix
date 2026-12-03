@@ -165,6 +165,7 @@
       inputs.snowbank.nixosModules.servc--alloy
       inputs.snowbank.nixosModules.servc--loki
       inputs.snowbank.nixosModules.servc--prometheus
+      inputs.snowbank.nixosModules.servc--host-exporters
       inputs.snowbank.nixosModules.servc--ntfy
       self.nixosModules.systm--observability-maintenance-log
       self.nixosModules.systm--observability-backup
@@ -433,6 +434,16 @@
           }
         ];
       };
+
+      # Wiring (moved here from the prometheus service): the exporters Prometheus scrapes.
+      snow.services.host-exporters = {
+        nodeExporter.enable = lib.mkDefault config.snow.services.prometheus.enableNodeExporter;
+        nodeExporter.textfileDir = lib.mkIf config.snow.services.prometheus.maintenance.enable config.snow.services.prometheus.maintenance.textfileDir;
+        smartctl.enable = lib.mkDefault (config.snow.services.prometheus.maintenance.enable && config.snow.services.prometheus.maintenance.exporters.smartctl.enable);
+        smartctl.port = lib.mkDefault config.snow.services.prometheus.smartctlPort;
+        smartctl.devices = lib.mkDefault config.snow.services.prometheus.maintenance.exporters.smartctl.devices;
+      };
+      snow.services.prometheus.nodeExporterPort = lib.mkDefault config.snow.services.host-exporters.nodeExporter.port;
 
       snow.services.prometheus = {
         enable = true;
