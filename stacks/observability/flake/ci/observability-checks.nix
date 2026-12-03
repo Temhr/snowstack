@@ -251,7 +251,7 @@
           cd ${self}/stacks/observability
           if grep -rEn --exclude=observability-checks.nix \
               'nixlabLib|hostMeta|allHosts|hostsMeta|serviceRegistry|config\.nixlab|M2-REMOVE|self\.nixosConfigurations' \
-              modules stacks flake; then
+              stacks flake; then
             echo "nixlab-internal coupling found (see matches above)" >&2
             exit 1
           fi

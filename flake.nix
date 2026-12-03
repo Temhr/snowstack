@@ -27,7 +27,6 @@
       systems = ["x86_64-linux"];
       imports = [
         (inputs.import-tree ./stacks/observability/flake)
-        (inputs.import-tree ./stacks/observability/modules)
         (inputs.import-tree ./stacks/observability/stacks)
       ];
     };

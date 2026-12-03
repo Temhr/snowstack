@@ -37,7 +37,7 @@
       local.file_match "maintenance" {
         path_targets = [{
           __address__ = "localhost",
-          __path__    = "${svc.observability-maintenance-log.logPath}",
+          __path__    = "${config.snow.services.maintenance-log.logPath}",
         }]
       }
 
@@ -74,7 +74,7 @@
         // Constant labels
         stage.static_labels {
           values = {
-            job  = "${svc.observability-maintenance-log.lokiJob}",
+            job  = "${config.snow.services.maintenance-log.lokiJob}",
             host = "${config.networking.hostName}",
           }
         }
@@ -168,8 +168,8 @@
       inputs.snowbank.nixosModules.servc--prometheus
       inputs.snowbank.nixosModules.servc--host-exporters
       inputs.snowbank.nixosModules.servc--ntfy
-      self.nixosModules.systm--observability-maintenance-log
-      self.nixosModules.systm--observability-backup
+      inputs.snowbank.nixosModules.servc--maintenance-log
+      inputs.snowbank.nixosModules.servc--state-backup
     ];
 
     options.services.observability = {
@@ -429,7 +429,7 @@
         retention = lib.mkDefault cfg.loki.retention;
         retentionStreams = [
           {
-            selector = ''{job="${svc.observability-maintenance-log.lokiJob}"}'';
+            selector = ''{job="${config.snow.services.maintenance-log.lokiJob}"}'';
             priority = 1;
             period = "17520h";
           }
@@ -644,7 +644,8 @@
       };
 
       # The helper follows loki.maintenance.enable; Alloy tails its logPath.
-      services.observability-maintenance-log = {
+      snow.services.maintenance-log = {
+        checklist = lib.mkDefault (import ../maintenance/checklist.nix);
         enable = lib.mkDefault cfg.loki.maintenance.enable;
         textfileDir = lib.mkIf cfg.prometheus.maintenance.enable config.snow.services.host-exporters.nodeExporter.textfileDir;
       };
@@ -654,10 +655,12 @@
         lokiUrl = lib.mkDefault "http://127.0.0.1:${toString port.loki}/loki/api/v1/push";
         uid = lib.mkDefault 741;
         gid = lib.mkDefault 741;
-        extraConfig = lib.optionalString svc.observability-maintenance-log.enable maintenanceAlloyConfig;
+        extraConfig = lib.optionalString config.snow.services.maintenance-log.enable maintenanceAlloyConfig;
       };
 
-      services.observability-backup = {
+      snow.services.state-backup = {
+        unitName = lib.mkDefault "observability-backup";
+        description = lib.mkDefault "Copy observability state for backup";
         enable = lib.mkDefault true;
         dir = lib.mkDefault "${cfg.dataDir}/backup";
         sqliteFiles =
@@ -667,7 +670,7 @@
         plainFiles = [
           # Upstream Alertmanager runs with DynamicUser, so its real state lives under /var/lib/private/<StateDirectory>.
           "/var/lib/private/${config.systemd.services.alertmanager.serviceConfig.StateDirectory or "alertmanager"}"
-          svc.observability-maintenance-log.logPath
+          config.snow.services.maintenance-log.logPath
         ];
       };
 

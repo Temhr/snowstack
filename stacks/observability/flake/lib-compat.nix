@@ -5,4 +5,5 @@
   flake.lib.grafanaDashboards = inputs.snowbank.lib.snow.grafanaDashboards;
   flake.lib.prometheusRendered = inputs.snowbank.lib.snow.prometheusRendered;
   flake.lib.prometheusMaintenanceAlerts = import ../maintenance/alerts.nix;
+  flake.lib.maintenanceLoggerScript = inputs.snowbank.lib.snow.maintenanceLoggerScript;
 }
