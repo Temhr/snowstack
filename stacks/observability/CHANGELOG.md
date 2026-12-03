@@ -1,5 +1,9 @@
 # Changelog
 
+## vB
+
+- Maintenance alert rules and exporters moved from the prometheus service into this stack; prometheus no longer imports host-exporters.
+
 ## 0.5.0
 
 - host-exporters, alloy, loki, alertmanager, grafana, ntfy and prometheus moved to snowbank. Options are now snow.services.<name> and modules servc--<name>.
