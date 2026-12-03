@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.0
+
+- maintenance-log and observability-backup moved to snowbank as services; the checklist is now an option the stack fills.
+
 ## vB
 
 - Maintenance alert rules and exporters moved from the prometheus service into this stack; prometheus no longer imports host-exporters.
