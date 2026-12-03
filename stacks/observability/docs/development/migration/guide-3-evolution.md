@@ -1263,11 +1263,11 @@ Six alerts in `zfs_health` query `zfs_vdev_errors`, `zfs_pool_error_count`, `zfs
 
 ### 8.3 Names and labels baked into the dashboard
 
-`system-overview-v5.json` panel 412 ("Time since each timer last fired") hard-codes your five timers: `name=~"nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer"`. Template it the way `prometheus_url` already is:
+`system-overview-v5.json` panel 412 ("Time since each timer last fired") hard-codes your five timers: `name=~"nixos-upgrade.timer|flake-update.timer|backup-home.timer|fleet-gitops-pull.timer|nix-gc.timer"`. Template it the way `prometheus_url` already is:
 
 - In the dashboard's `templating.list` add a hidden constant `{"name": "timers_regex", "type": "constant", "hide": 2, "query": "nixos-upgrade.timer|nix-gc.timer", "current": {"text": "nixos-upgrade.timer|nix-gc.timer", "value": "nixos-upgrade.timer|nix-gc.timer"}}`, and change the panel's `expr` to `time() - node_systemd_timer_last_trigger_seconds{name=~\"${timers_regex}\"}`.
 - Grafana module: add `timersRegex = lib.mkOption {type = lib.types.str; default = "nixos-upgrade.timer|nix-gc.timer"; …}` and extend the existing `jq` in `grafana-provision` with a second `--arg t "${cfg.timersRegex}"` and `| (.templating.list[]? | select(.name=="timers_regex")) |= (.query=$t | .current={text:$t,value:$t})`.
-- nixlab adapter (Stage A, old name): `services.grafana-nixlab.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer";`.
+- nixlab adapter (Stage A, old name): `services.grafana-nixlab.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|fleet-gitops-pull.timer|nix-gc.timer";`.
 
 The provisioned dashboard file differs textually from today (a variable and an expression), but renders the same on your hosts. Panels 431/432 (maintenance log) are discussed in §3.4: keep `lokiJob` at its default.
 
@@ -1417,7 +1417,7 @@ Add the three adapter lines Part 8 needs, in `stacks/observability-nixlab.nix` (
 ```nix
     services.nixlab-observability.integrations.nvidia.enable = lib.mkDefault true;                    # §8.1
     services.prometheus-nixlab.maintenance.alerts.features.zfsMembers = lib.mkDefault true;            # §8.2
-    services.grafana-nixlab.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer";   # §8.3
+    services.grafana-nixlab.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|fleet-gitops-pull.timer|nix-gc.timer";   # §8.3
 ```
 ```bash
 git add -A && nix flake check
@@ -1486,7 +1486,7 @@ This rewrites the option names in `profile-base`, `profile-desktop`, `profile-na
       integrations.nvidia.enable = lib.mkDefault true;   # Part 11.2 narrows this
     };
     snow.services.prometheus.maintenance.alerts.features.zfsMembers = lib.mkDefault true;
-    snow.services.grafana.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|nixlab-gpull.timer|nix-gc.timer";
+    snow.services.grafana.timersRegex = lib.mkDefault "nixos-upgrade.timer|flake-update.timer|backup-home.timer|fleet-gitops-pull.timer|nix-gc.timer";
 
     snow.services.alertmanager.secretsFile = lib.mkDefault ../sops/alertmanager.env;
     snow.services.grafana.secretsFile = lib.mkDefault ../sops/grafana.yaml;

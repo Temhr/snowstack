@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- default timer regex names fleet-gitops-pull instead of nixlab-gpull
+
 ## 0.7.1
 
 - Fix the snowbank pin (v0.7.0 pointed at a snowbank tag that does not exist).

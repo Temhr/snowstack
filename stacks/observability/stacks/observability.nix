@@ -1,4 +1,8 @@
-{self, inputs, ...}: {
+{
+  self,
+  inputs,
+  ...
+}: {
   flake.nixosModules.stack--observability = self.lib.obsLib.keyed "observability:stacks" ({
     config,
     lib,

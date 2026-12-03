@@ -1,5 +1,9 @@
 # Test-only stand-ins for the consumer's sops wiring (the real ones live in the consumer's repo).
-{config, lib, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   am = config.snow.services.alertmanager;
   gf = config.snow.services.grafana;
 in {
