@@ -1,8 +1,8 @@
 # observability
 
-Prometheus, Alertmanager, ntfy, Loki, Alloy and Grafana as **composable NixOS modules**, plus one aggregator module that wires them together: provisioned datasources, scrape jobs, alert routing to push notifications, about 60 alerts with a runbook each, a manual maintenance log, nightly state backups and self-healing for the failure modes that make monitoring lie.
+Prometheus, Alertmanager, ntfy, Loki, Alloy and Grafana as **composable NixOS services**, plus one stack module that wires them together: provisioned datasources, scrape jobs, alert routing to push notifications, about 60 alerts with a runbook each, a maintenance log, backups, and health scripts.
 
-Every service is usable on its own; the aggregator is what you enable if you want the whole stack with one option. It was extracted from [nixlab](https://github.com/Temhr/nixlab), where it still monitors the author's fleet, and it contains nothing specific to that fleet.
+This is a **stack** in [snowstack](https://github.com/Temhr/snowstack): the services themselves are ordinary [snowbank](https://github.com/Temhr/snowbank) services (`snow.services.prometheus`, `.loki`, …) that are usable on their own; the stack is what you enable if you want the whole thing with one option, and it carries the monitoring *content* — alert rules, dashboards, runbooks, the maintenance checklist. It grew out of [nixlab](https://github.com/Temhr/nixlab), where it still monitors the author's fleet, and it contains nothing specific to it.
 
 ## Quick start
 
@@ -10,17 +10,22 @@ Every service is usable on its own; the aggregator is what you enable if you wan
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    observability = {
-      url = "github:Temhr/observability/v0.3.0";   # pin a release tag, never a branch
+    snowbank = {
+      url = "github:Temhr/snowbank/<tag>";                # pin release tags, never branches
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    snowstack = {
+      url = "github:Temhr/snowstack/<tag>";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.snowbank.follows = "snowbank";               # one snowbank revision in the lock
     };
   };
 
-  outputs = {nixpkgs, observability, ...}: {
+  outputs = {nixpkgs, snowstack, ...}: {
     nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        observability.nixosModules.default
+        snowstack.nixosModules.default                    # = stack--observability
         {
           services.observability.enable = true;
 
@@ -35,7 +40,7 @@ Every service is usable on its own; the aggregator is what you enable if you wan
 }
 ```
 
-That is a complete, working stack. Nothing leaves loopback until you ask (see [Exposure](#exposure)); a complete example is in [`examples/minimal`](examples/minimal/flake.nix). Without the Grafana secret files it still works but warns that Grafana is using its insecure built-in secret key.
+That is a complete, working stack. Nothing leaves loopback until you ask (see [Exposure](#exposure)); a complete example is in [`examples/minimal`](examples/minimal/flake.nix). Without the Grafana secret files it still works but warns that Grafana is using its built-in secret key.
 
 ## What you get
 
@@ -52,29 +57,44 @@ That is a complete, working stack. Nothing leaves loopback until you ask (see [E
 
 Default ports: Prometheus 9090, Alertmanager 9093, Grafana 3101, Loki 3100 (gRPC 9096, loopback), ntfy 2586, Alloy 12345 (loopback), node 9100, smartctl 9633, blackbox 9115.
 
+## Where the code lives
+
+| What | Where |
+|---|---|
+| The services (units, users, hardening, options) | **snowbank** `services/<name>/`, modules `servc--<name>`, options `snow.services.<name>` |
+| The wiring: datasources, scrape jobs, routing, exposure, the `services.observability.*` option surface | this stack: `stacks/observability/stacks/observability.nix` (module `stack--observability`) |
+| Alert rules, the maintenance exporters, the maintenance checklist | this stack: `maintenance/alerts.nix`, `maintenance/exporters.nix`, `maintenance/checklist.nix`; fed to the services through `snow.services.prometheus.ruleGroups`, ordinary NixOS options, and `snow.services.maintenance-log.checklist` |
+| Dashboards | the Grafana service ships a base dashboard and opt-in ones by name (`extraDashboards`) |
+| Runbooks, architecture, operations docs, the options reference | `docs/` |
+| Tests and goldens | `flake/ci/` (`_harness`, `_golden`, `_tests`) |
+| Scripts | `bin/` (`mon-check`, `mon-snapshot`, `mon-unitdiff`) exported as flake apps |
+
+A bug in how Prometheus is *run* is fixed in snowbank; a wrong alert, a missing scrape job or a bad dashboard is fixed here.
+
 ## Modules
 
-Importing a module starts nothing; each one has an `enable`. They can be imported alone, together, or through the aggregator, in any combination.
+Importing a module starts nothing; each one has an `enable`. The services can be imported alone, together, or through the stack, in any combination.
 
-| Module (`observability.nixosModules.<name>`) | Purpose | Options under |
-|---|---|---|
-| `default` (= `stack--observability`) | the whole stack, wired together | `services.observability` |
-| `servc--prometheus` | metrics, rules, exporters | `snow.services.prometheus` |
-| `servc--alertmanager` | routing, inhibition, receivers | `snow.services.alertmanager` |
-| `servc--ntfy` | push notification server | `snow.services.ntfy` |
-| `servc--loki` | log store and LogQL ruler | `snow.services.loki` |
-| `servc--alloy` | log shipper | `snow.services.alloy` |
-| `servc--grafana` | dashboards | `snow.services.grafana` |
-| `servc--host-exporters` | node and smartctl exporters | `snow.services.host-exporters` |
-| `systm--observability-maintenance-log` | maintenance log and its metrics | `services.observability-maintenance-log` |
-| `systm--observability-backup` | state backups | `services.observability-backup` |
-| `nsops--observability-alertmanager`, `nsops--observability-grafana` | **optional** [sops-nix](https://github.com/Mic92/sops-nix) wiring | adds `secretsFile` |
+| Module | From | Purpose | Options under |
+|---|---|---|---|
+| `snowstack.nixosModules.default` (= `stack--observability`) | snowstack | the whole stack, wired together | `services.observability` |
+| `snowbank.nixosModules.servc--prometheus` | snowbank | metrics, rules, exporters | `snow.services.prometheus` |
+| `servc--alertmanager` | snowbank | routing, inhibition, receivers | `snow.services.alertmanager` |
+| `servc--ntfy` | snowbank | push notification server | `snow.services.ntfy` |
+| `servc--loki` | snowbank | log store and LogQL ruler | `snow.services.loki` |
+| `servc--alloy` | snowbank | log shipper | `snow.services.alloy` |
+| `servc--grafana` | snowbank | dashboards | `snow.services.grafana` |
+| `servc--host-exporters` | snowbank | node and smartctl exporters | `snow.services.host-exporters` |
+| `servc--maintenance-log` | snowbank | maintenance log and its metrics | `snow.services.maintenance-log` |
+| `servc--state-backup` | snowbank | state backups (this stack runs it as the unit `observability-backup`) | `snow.services.state-backup` |
 
-The full option list, with defaults and descriptions, is generated from the code: [`docs/reference/options.md`](docs/reference/options.md).
+Secrets wiring (sops-nix or otherwise) is the **consumer's** job: the services take file paths. The test harness has stand-in modules for it.
+
+The full option list, with defaults and descriptions, for the stack's own options is generated from the code: [`docs/reference/options.md`](docs/reference/options.md); the services' options are in their snowbank modules.
 
 ## Configuring the stack
 
-The aggregator exposes a small, deliberate surface; each service's own options stay available for anything else.
+The stack exposes a small, deliberate surface; each service's own options stay available for anything else.
 
 ```nix
 services.observability = {
@@ -110,13 +130,13 @@ snow.services.prometheus.maintenance.expectedMounts = [ "/data" ];     # alert i
 snow.services.grafana.extraDashboards = [ "zfs-monitoring" ];
 ```
 
-Tunables the stack sets are overridable either through `services.observability.*` or directly on the service (`snow.services.loki.*`). Wiring (datasources, scrape jobs, receivers) is additive: extend it with the services' `extraScrapeConfigs`, `receivers`, `route.routes`, `provisioning.datasources` and so on rather than replacing it.
+Tunables the stack sets are overridable either through `services.observability.*` or directly on the service (`snow.services.loki.*`). Wiring (datasources, scrape jobs, receivers) is additive: extend it with the services' `extraScrapeConfigs`, `receivers` and friends instead of replacing it.
 
 ## Exposure
 
-Everything binds to loopback. A service leaves loopback only if it is listed in `access.expose` **and** an interface is named in `access.interfaces`; the firewall is then opened for those ports on those interfaces only. `openFirewall` (all interfaces) exists for compatibility and is discouraged. Interface names must be non-empty; omit interfaces the machine doesn't have.
+Everything binds to loopback. A service leaves loopback only if it is listed in `access.expose` **and** an interface is named in `access.interfaces`; the firewall is then opened for those ports on those interfaces only. `openFirewall` (all interfaces) exists for services you want reachable everywhere.
 
-> **Security note.** Prometheus, Loki and Alertmanager have **no authentication** here. Grafana has a login. ntfy is open to anyone who can reach it unless you set `notifications.ntfyAuth.enable = true`. Expose only on interfaces you trust, or put them behind a reverse proxy (`domain` on a service enables an nginx virtual host, and **opens ports 80 and 443** when `openFirewall` is on).
+> **Security note.** Prometheus, Loki and Alertmanager have **no authentication** here. Grafana has a login. ntfy is open to anyone who can reach it unless you set `notifications.ntfyAuth.enable = true`. Expose only on interfaces you trust, or put them behind an authenticating reverse proxy.
 
 ## Host prerequisites
 
@@ -130,40 +150,40 @@ Documented rather than enforced:
 
 ## Secrets
 
-No module references a secret manager. They take **file paths**: `snow.services.alertmanager.environmentFile` (KEY=VALUE, referenced as `$KEY` in receivers, so nothing enters the Nix store), `snow.services.grafana.credentialsFile` and `secretKeyFile`, and `services.observability.notifications.ntfyAuth.environmentFile` (defaults to Alertmanager's file; holds `NTFY_ALERTMANAGER_PASSWORD` and `NTFY_READER_PASSWORD`). If you use sops-nix, import the two `nsops--observability-*` modules and set `secretsFile`; they declare the secrets, set owners, and restart the right units when a secret changes. The repository ships no encrypted material. Rotation procedures: [`docs/operations/secret-rotation.md`](docs/operations/secret-rotation.md).
+No module references a secret manager. They take **file paths**: `snow.services.alertmanager.environmentFile` (KEY=VALUE, referenced as `$KEY` in receivers, so nothing enters the Nix store), `snow.services.grafana.credentialsFile` and `snow.services.grafana.secretKeyFile`, and, when ntfy auth is enabled, the matching password variables in the Alertmanager environment file. How the files get there (sops-nix, agenix, a manual `install`) is the consumer's business; see the example consumer.
 
 ## Alerts
 
-About 60 Prometheus alerts, grouped by the sections of a maintenance checklist (hardware, storage, OS, backups, network and security, services, containers, probes, observability self-health, SMART, filesystem, ZFS, battery), each labelled with `severity`, `category` and `checklist_section`, and carrying the exact expression that fired it as a `condition` label. Core groups (stack self-health, recording rules) always load; the rest load with `prometheus.maintenance.enable`, and rules that depend on an optional exporter load only when that integration is on. Alerts on metrics that don't exist stay silent. Log alerts (OOM kills, filesystem errors, SSH failure bursts, optionally NVIDIA Xid) are evaluated by Loki's ruler.
+About 60 Prometheus alerts, grouped by the sections of a maintenance checklist (hardware, storage, OS, backups, network and security, services, containers, probes, observability self-health, SMART, filesystem, ZFS, battery), each labelled with `severity`, `category` and a runbook link; four more are Loki-ruler log alerts. Alerts that depend on an optional exporter are gated on it, so enabling a feature never creates an alert that cannot fire.
 
-Browse them in [`docs/architecture/`](docs/architecture/) and their runbooks in [`docs/runbooks/`](docs/runbooks/).
+Browse them in [`docs/architecture/`](docs/architecture/) and their runbooks in [`docs/runbooks/`](docs/runbooks/). The rules are in [`maintenance/alerts.nix`](maintenance/alerts.nix).
 
 ## Operating it
 
 Helper scripts ship as flake outputs and bring their own tools:
 
 ```bash
-nix run github:Temhr/observability/v0.3.0#mon-check                   # units, endpoints, scrape targets, rules, Alertmanager link, Loki
-nix run github:Temhr/observability/v0.3.0#mon-check -- --fire-test   # end to end: alert → Alertmanager → ntfy
-nix run github:Temhr/observability/v0.3.0#mon-snapshot -- /tmp/before # generated configs and units, for before/after diffs
+nix run github:Temhr/snowstack/<tag>#mon-check                    # units, endpoints, scrape targets, rules, Alertmanager link, Loki
+nix run github:Temhr/snowstack/<tag>#mon-check -- --fire-test    # end to end: alert → Alertmanager → ntfy
+nix run github:Temhr/snowstack/<tag>#mon-snapshot -- /tmp/before  # generated configs and units, for before/after diffs
 sudo maintenance-log --section II.4 --task "Applied updates" --status completed
 ```
 `--fire-test` needs `MON_NTFY_AUTH=reader:<password>` when ntfy auth is on. More in [`docs/operations/`](docs/operations/): backup and restore, monitoring the monitor, upgrading.
 
 ## Testing
 
-`nix flake check` builds and validates, on three fake machines (stable nixpkgs with sops-nix, unstable, and a consumer with no sops-nix at all):
+`nix flake check` builds and validates, on three fake machines (stable nixpkgs with sops-style secrets wired, unstable, and a consumer with no secrets manager at all):
 
 - rendered Prometheus, Alertmanager, Loki and Alloy configuration (`promtool`, `amtool`, `loki -verify-config`, `alloy fmt`)
 - every alert rule, rule unit tests, and runbook coverage for both Prometheus and Loki alerts
 - dashboards (uids, thresholds, units), the helper scripts (shellcheck), pinned port defaults
-- contract tests: importing modules twice is harmless, the side effects of setting `domain` are unchanged, the generated options reference and the docs links are current
+- contract tests: importing modules twice is harmless, the side effects of setting `domain` are unchanged, the generated options reference and the docs links are current, no consumer names appear
 
-`nix build .#vm-smoke` boots a NixOS VM with the full stack and checks every endpoint and that no scrape target is down (needs KVM). Details: [`docs/development/testing.md`](docs/development/testing.md).
+`nix build .#vm-smoke` boots a NixOS VM with the full stack and checks every endpoint and that no scrape target is down (needs KVM). `nix build .#packages.x86_64-linux.fingerprint` renders every config and unit to a normalised dump, so a refactor can be proven not to have changed anything. Details: [`docs/development/testing.md`](docs/development/testing.md).
 
 ## Stability and versioning
 
-Pre-1.0: a minor release may break. The public interface is the exported module names, the documented options, persistent state paths, service identities (units, users, uids) and the secret-file interface; see [`docs/architecture/public-api.md`](docs/architecture/public-api.md). Everything else (`self.lib.*`, `_internals/`, the helper library) is internal. Renamed options and modules keep working for one minor release and print a warning. Every release is listed in [`CHANGELOG.md`](CHANGELOG.md); design decisions are recorded as [ADRs](docs/architecture/decisions/).
+Pre-1.0: a minor release may break. The public interface is the stack's module name and documented options, persistent state paths, service identities (units, users, uids) and the secret-file interface; see [`docs/architecture/public-api.md`](docs/architecture/public-api.md). The stack is released as part of snowstack (`vX.Y.Z` tags); each release has a `## X.Y.Z` section in [`CHANGELOG.md`](CHANGELOG.md). Tags beginning `observability-v…` are the history of the repository this stack grew from.
 
 Supported: `x86_64-linux`, tested against `nixos-26.05` and `nixos-unstable`.
 
@@ -171,8 +191,10 @@ Supported: `x86_64-linux`, tested against `nixos-26.05` and `nixos-unstable`.
 
 - Write the test first: a failing check, then the change.
 - A new alert needs a runbook (`docs/runbooks/<Alert>.md`, from `_template.md`), a rule test, and the right `requires` gate if it depends on an optional exporter.
+- Decide where the change belongs (see [Where the code lives](#where-the-code-lives)): service behaviour goes to snowbank, content and wiring stay here.
 - New files must be `git add`ed before `nix` can see them; run `nix fmt` and `nix flake check` before you push.
-- Anything specific to one deployment (host names, addresses, hardware you alone have) belongs in the consumer's adapter, not here. A CI check fails if nixlab-internal names creep back in.
+- Anything specific to one deployment (host names, addresses, hardware you alone have) belongs in the consumer's adapter, not here. A CI check fails if consumer names creep in.
+- If you change an option, regenerate [`docs/reference/options.md`](docs/reference/options.md) (a check enforces it) and add a CHANGELOG entry.
 
 Extending the stack (scrape targets, probes, dashboards, receivers, alerts): [`docs/development/extending.md`](docs/development/extending.md).
 
